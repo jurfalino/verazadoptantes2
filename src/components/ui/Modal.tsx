@@ -36,8 +36,10 @@ const WIDTH = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg' } as const;
 
 /**
  * `placement`: 'center' (default) everywhere; 'sheet' rises from the bottom
- * edge on a phone (square bottom corners, clears the home indicator) and is
- * the same centred dialog from `sm:` — the home install card's iPhone steps.
+ * edge on a phone (square bottom corners) and is the same centred dialog from
+ * `sm:` — the home install card's iPhone steps. Its bottom padding takes the
+ * safe-area inset into account only if the app ever sets `viewport-fit=cover`
+ * (it doesn't today, so the inset is 0 and the padding is the usual 24px).
  * Same shell, same behaviour; only where the panel sits changes.
  */
 const PLACEMENT = {

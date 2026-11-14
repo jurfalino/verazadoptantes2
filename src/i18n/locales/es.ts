@@ -3086,15 +3086,25 @@ export const es = {
         desc_installable: 'Abrila con un toque y mandá capturas o enlaces desde WhatsApp directo a un perfil.',
         // iOS can't receive shares — never promise WhatsApp here.
         desc_ios: 'Abrila con un toque desde tu pantalla de inicio.',
+        // iPhone / iPad outside Safari (in-app browsers, Chrome / Firefox / Edge): the steps only work in Safari (Jon 2026-11-14).
+        // Same shape as login.inapp_open_in_browser.
+        desc_open_safari: 'Para instalarla, abrí esta página en Safari.',
+        desc_open_safari_app: 'Desde {app} no se puede instalar. Abrí esta página en Safari para instalarla.',
+        copy_link: 'Copiar enlace',
+        link_copied: 'Enlace copiado',
+        link_copied_hint: 'Abrí Safari y pegalo en la barra de direcciones.',
+        copy_failed: 'No se pudo copiar el enlace.',
         install: 'Instalar',
         not_now: 'Ahora no',
         install_failed: 'No se pudo abrir la instalación. Probá de nuevo más tarde.',
         ios_title: 'Agregala a tu pantalla de inicio',
-        // {share} is replaced by the Safari share icon.
-        ios_step1: 'En Safari, tocá {share} abajo, en el centro.',
+        // {share} / {more} are replaced by the Share and «⋯» icons. Recent iOS can tuck Share into «⋯»: both steps cover it.
+        ios_step1: 'Tocá {share} Compartir, abajo. Si no está, tocá {more} y después Compartir.',
+        ios_step1_ipad: 'Tocá {share} Compartir, arriba a la derecha. Si no está, tocá {more} y después Compartir.',
         ios_share: 'Compartir',
+        ios_more: 'Más',
         ios_step2: 'Bajá y elegí «Agregar a inicio».',
-        ios_note: 'Queda como un ícono más. En iPhone, compartir desde WhatsApp a la app todavía no funciona.',
+        ios_note: 'Queda como un ícono más. En iPhone y iPad, compartir desde WhatsApp a la app todavía no funciona.',
         ios_ok: 'Entendido',
     },
     settings: {

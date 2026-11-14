@@ -20,7 +20,7 @@ export function ShieldPawIcon({ className = "w-8 h-8" }: { className?: string })
 
 export function Logo() {
     return (
-        <Link href="/" className="font-semibold text-xl text-teal-800 tracking-tight flex items-center gap-2">
+        <Link href="/" data-testid="nav-home" className="font-semibold text-xl text-teal-800 tracking-tight flex items-center gap-2">
             <ShieldPawIcon className="w-8 h-8" />
             <span className="hidden sm:inline">Buen Adoptante</span>
         </Link>

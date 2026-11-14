@@ -1,18 +1,24 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import { reportClientError } from '@/lib/clientErrorReporter';
+import { INSTALL_DISMISSED_KEY, isAlreadyUsedPromptError, takeInstallPrompt } from '@/lib/installPrompt';
+import { isInstallSnoozed, parseDismissedAt } from '@/domain/installCard';
 
-interface BeforeInstallPromptEvent extends Event {
-    prompt(): Promise<void>;
-    userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
+/**
+ * The floating install bar (ENABLE_PWA_INSTALL_PROMPT, admin toggle, default off). It shares the one install
+ * offer with the home card (src/lib/installPrompt.ts — whichever is used first takes it, so the other just
+ * goes) and the card's dismissal (one key, 30 days). Never on the home, where the card is (UX review M-1).
+ */
 export default function InstallPrompt() {
     const { t } = useLanguage();
-    const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-    const [isVisible, setIsVisible] = useState(false);
-    const [isInstalled, setIsInstalled] = useState(false);
+    const pathname = usePathname();
+    const { prompt: installPrompt, installed } = useInstallPrompt();
+    const [snoozed, setSnoozed] = useState(true);
+    const [isStandalone, setIsStandalone] = useState(false);
     // ENABLE_PWA_INSTALL_PROMPT (admin-togglable, default off). Unknown until
     // /api/config answers, and treated as off if it can't be read.
     const [flagOn, setFlagOn] = useState(false);
@@ -30,46 +36,44 @@ export default function InstallPrompt() {
     }, []);
 
     useEffect(() => {
-        // Check if already installed (standalone mode)
         if (window.matchMedia('(display-mode: standalone)').matches) {
-            setIsInstalled(true);
+            setIsStandalone(true);
             return;
         }
-
-        // Check if user dismissed recently
-        const dismissed = localStorage.getItem('pwa-install-dismissed');
-        if (dismissed) {
-            const dismissedAt = parseInt(dismissed, 10);
-            const sevenDays = 7 * 24 * 60 * 60 * 1000;
-            if (Date.now() - dismissedAt < sevenDays) return;
-        }
-
-        const handler = (e: Event) => {
-            e.preventDefault();
-            setInstallPrompt(e as BeforeInstallPromptEvent);
-            setIsVisible(true);
-        };
-
-        window.addEventListener('beforeinstallprompt', handler);
-
-        return () => window.removeEventListener('beforeinstallprompt', handler);
+        let stored: string | null = null;
+        // SSR-safe storage read: blocked storage just means «never dismissed».
+        try { stored = window.localStorage.getItem(INSTALL_DISMISSED_KEY); } catch { /* storage unavailable */ }
+        setSnoozed(isInstallSnoozed(parseDismissedAt(stored), Date.now()));
     }, []);
 
     const handleInstall = async () => {
-        if (!installPrompt) return;
-        await installPrompt.prompt();
-        const { outcome } = await installPrompt.userChoice;
-        if (outcome === 'accepted') {
-            setIsInstalled(true);
+        const offer = takeInstallPrompt();
+        if (!offer) return;
+        try {
+            await offer.prompt();
+            await offer.userChoice;
+        } catch (e) {
+            // The bar has no toast of its own; the offer is gone either way, and so is the bar.
+            void reportClientError({
+                message: isAlreadyUsedPromptError(e) ? 'install bar: install offer already used' : 'install bar: prompt failed',
+                source: 'InstallPrompt',
+                level: 'warn',
+                extra: { error: e instanceof Error ? e.message : String(e) },
+            });
         }
-        setIsVisible(false);
-        setInstallPrompt(null);
     };
 
     const handleDismiss = () => {
-        setIsVisible(false);
-        localStorage.setItem('pwa-install-dismissed', Date.now().toString());
+        setSnoozed(true);
+        try {
+            window.localStorage.setItem(INSTALL_DISMISSED_KEY, Date.now().toString());
+        } catch (e) {
+            void reportClientError({ message: 'install bar: dismissal not saved', source: 'InstallPrompt', level: 'warn', extra: { error: e instanceof Error ? e.message : String(e) } });
+        }
     };
+
+    const isVisible = !!installPrompt && !snoozed && pathname !== '/';
+    const isInstalled = installed || isStandalone;
 
     if (!flagOn || !isVisible || isInstalled) return null;
 
