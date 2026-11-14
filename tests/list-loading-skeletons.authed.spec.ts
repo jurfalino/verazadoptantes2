@@ -62,6 +62,15 @@ function expectStill(s: Sample[], label: string) {
     expect(Math.max(...all) - Math.min(...all), summary).toBeLessThanOrEqual(1);
 }
 
+/** Hydration problems the held heights could cause (a mismatch, a script React built on the client). */
+const HYDRATION = /hydrat|did not match|server rendered|Encountered a script tag/i;
+function watchHydration(page: Page): string[] {
+    const errors: string[] = [];
+    page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && HYDRATION.test(m.text())) errors.push(m.text().slice(0, 300)); });
+    page.on('pageerror', e => { if (HYDRATION.test(e.message)) errors.push(e.message.slice(0, 300)); });
+    return errors;
+}
+
 /** Hold every request matching `url` for `ms`. */
 async function delay(page: Page, url: string | RegExp, ms: number) {
     await page.route(url, async route => { await new Promise(r => setTimeout(r, ms)); await route.continue(); });
@@ -69,7 +78,8 @@ async function delay(page: Page, url: string | RegExp, ms: number) {
 
 for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
     test.describe(`@${vp.w}`, () => {
-        test.use({ viewport: { width: vp.w, height: vp.h } });
+        // serviceWorkers 'block': on the production build (e2e-cf) sw.js would answer the held-back reads itself.
+        test.use({ viewport: { width: vp.w, height: vp.h }, serviceWorkers: 'block' });
         // In Spanish, like the rescuers (the saved session carries «en»): the server always renders Spanish, and
         // another language re-renders every text right after hydration (LanguageContext) — on every page,
         // skeletons or not — which on a phone reflows the header and the hint. Spanish also wraps the
@@ -80,6 +90,7 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
 
         test(`my-adopters: the first row never moves — full load and from the home card`, async ({ page }) => {
             test.setTimeout(240_000);
+            const hydrationErrors = watchHydration(page);
             // Last visit (stores the held heights).
             await page.goto('/my-adopters');
             await dismissCountryBanner(page);
@@ -94,6 +105,7 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
             await expect(page.getByTestId('adopter-list-skeleton')).toBeVisible();
             await expect(page.getByText(/^(Cargando|Loading|Carregando)…?\.{0,3}$/).and(page.locator(':not(.sr-only)'))).toHaveCount(0);
             expectStill(await samples(page), `my-adopters @${vp.w} full load`);
+            expect(hydrationErrors, 'hydration errors on a full load').toEqual([]);
 
             // In-app navigation from the home card: route skeleton → page skeleton → list.
             await page.goto('/');
@@ -103,10 +115,12 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
             await page.getByTestId('home-adopters-header').click();
             await expect(page).toHaveURL(/\/my-adopters$/);
             expectStill(await samples(page), `my-adopters @${vp.w} from the home card`);
+            expect(hydrationErrors, 'hydration / client-script errors').toEqual([]);
         });
 
         test(`my-animals: the first card never moves — full load, from the home card, and on a tab switch`, async ({ page }) => {
             test.setTimeout(240_000);
+            const hydrationErrors = watchHydration(page);
             await page.goto('/my-animals');
             await dismissCountryBanner(page);
             await expect(page.getByTestId('animal-grid-skeleton')).toHaveCount(0, { timeout: 60000 });
@@ -121,6 +135,7 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
             await expect(page.getByTestId('animal-grid-skeleton')).toBeVisible();
             await expect(page.getByText(/^(Cargando|Loading|Carregando)…?\.{0,3}$/).and(page.locator(':not(.sr-only)'))).toHaveCount(0);
             expectStill(await samples(page), `my-animals @${vp.w} full load`);
+            expect(hydrationErrors, 'hydration errors on a full load').toEqual([]);
 
             // Tab switch: header and tabs stay; the cards become skeletons in place and come back in place.
             const tabsTop = await page.locator('a[href="/my-animals?view=adopted"]').evaluate(el => Math.round(el.getBoundingClientRect().top + window.scrollY));
@@ -139,6 +154,7 @@ for (const vp of [{ w: 1280, h: 900 }, { w: 390, h: 844 }]) {
             await homeLink.click();
             await expect(page).toHaveURL(/\/my-animals/);
             expectStill(await samples(page), `my-animals @${vp.w} from the home card`);
+            expect(hydrationErrors, 'hydration / client-script errors').toEqual([]);
         });
     });
 }

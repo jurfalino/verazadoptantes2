@@ -16,6 +16,9 @@ const ID = (k: string) => `test-gr-fixture-${k}-${stamp}`;
 const P = { adopter: ID('ad'), form: ID('fs'), app: ID('app'), name: `Generalina${stamp} Paz` };
 
 test.describe.serial('Formularios generales in Mis adoptantes', () => {
+    // On the production build (e2e-cf) sw.js would serve a held-back page chunk itself.
+    test.use({ serviceWorkers: 'block' });
+
     test.beforeAll(() => {
         execD1Batch([
             `INSERT INTO adopters (id, name, contact_info, status, added_by, source, created_at, updated_at) VALUES ('${P.adopter}', '${P.name}', '', '5', '${USER}', 'form', strftime('%s','now'), strftime('%s','now'))`,
