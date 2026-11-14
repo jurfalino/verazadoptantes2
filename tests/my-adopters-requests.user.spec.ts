@@ -77,6 +77,40 @@ test.describe.serial('Formularios generales in Mis adoptantes', () => {
         expect(Math.max(...bottoms) - Math.min(...bottoms), `section bottom over time: ${bottoms.slice(0, 5).join(',')}…${bottoms.slice(-3).join(',')}`).toBeLessThan(40);
     });
 
+    test('…and on an in-app navigation from the home card too (v2.59.20 review I-4: the pre-paint script never runs there)', async ({ page }) => {
+        test.setTimeout(120_000);
+        await page.goto('/my-adopters');
+        await dismissCountryBanner(page);
+        await expect(page.getByTestId('general-requests-heading')).toBeVisible({ timeout: 60_000 });
+        await page.waitForTimeout(500); // the height is saved once the section has laid out
+        await page.goto('/');
+        await expect(page.getByTestId('home-adopters-header')).toBeVisible({ timeout: 60_000 });
+        // Hold the page's code back, so the route skeleton (loading.tsx) is on screen for a while too.
+        await page.route(/\/_next\/static\/chunks\/app\/my-adopters\/page[^/]*\.js/, async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); });
+        await page.evaluate(() => {
+            const w = window as unknown as { __bottoms: number[]; __sawPlaceholder: boolean };
+            w.__bottoms = [];
+            w.__sawPlaceholder = false;
+            const tick = () => {
+                const el = document.querySelector('#pendientes, [data-testid="pending-dedup-loading"]');
+                if (el) {
+                    if (el.matches('[data-testid="pending-dedup-loading"]')) w.__sawPlaceholder = true;
+                    w.__bottoms.push(Math.round(el.getBoundingClientRect().bottom + window.scrollY));
+                }
+                if (!document.querySelector('[data-testid="general-requests-heading"]')) requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        });
+        await page.getByTestId('home-adopters-header').click();
+        await expect(page.getByTestId('general-requests-heading')).toBeVisible({ timeout: 60_000 });
+        const { bottoms, sawPlaceholder } = await page.evaluate(() => {
+            const w = window as unknown as { __bottoms: number[]; __sawPlaceholder: boolean };
+            return { bottoms: w.__bottoms, sawPlaceholder: w.__sawPlaceholder };
+        });
+        expect(sawPlaceholder).toBe(true);
+        expect(Math.max(...bottoms) - Math.min(...bottoms), `section bottom over time: ${bottoms.slice(0, 5).join(',')}…${bottoms.slice(-3).join(',')}`).toBeLessThan(40);
+    });
+
     test('the request\'s own link opens it alone', async ({ page }) => {
         await page.goto(`/my-adopters?solicitud=${P.app}#pendientes`);
         await dismissCountryBanner(page);
