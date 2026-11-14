@@ -9,7 +9,7 @@
  */
 
 import { FileText, Search, Share2, SlidersHorizontal, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { appliedCount, DEFAULT_PINS, groupOf, SORT_KEYS, type FilterKey, type ListView, type SortKey } from '@/domain/adopterListView';
 
 type T = (key: string) => string;
@@ -58,7 +58,7 @@ export const CHIP_ON = 'bg-teal-600 text-white border-transparent';
 // Not hover:bg-stone-100: hover variants have no [data-theme] remap and flash a white chip in Azul Noche.
 export const CHIP_OFF = 'bg-white text-stone-700 border-stone-200 hover:bg-[var(--accent-subtle-bg)]';
 
-export default function AdopterListToolbar({ view, onView, pins, counts, total, shown, onOpenPanel, t }: {
+export default function AdopterListToolbar({ view, onView, pins, counts, total, shown, onOpenPanel, t, boxRef }: {
     view: ListView;
     onView: (next: ListView) => void;
     pins: FilterKey[];
@@ -68,6 +68,8 @@ export default function AdopterListToolbar({ view, onView, pins, counts, total, 
     shown: number;
     onOpenPanel: () => void;
     t: T;
+    /** The toolbar's box — the page measures it, so the next visit's skeleton holds its height. */
+    boxRef?: Ref<HTMLDivElement>;
 }) {
     const toggle = (k: FilterKey) => {
         const selected = new Set(view.selected);
@@ -82,7 +84,7 @@ export default function AdopterListToolbar({ view, onView, pins, counts, total, 
     const unpinnedOn = [...view.selected].filter(k => !pins.includes(k));
 
     return (
-        <div className="mb-4 space-y-3" data-testid="adopter-list-toolbar">
+        <div ref={boxRef} className="mb-4 space-y-3" data-testid="adopter-list-toolbar">
             <div className="flex flex-wrap items-center gap-2">
                 <label className="relative flex-1 min-w-[12rem] md:flex-none md:w-64">
                     <span className="sr-only">{t('myAdopters.search_placeholder')}</span>

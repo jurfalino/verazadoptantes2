@@ -18,6 +18,7 @@ import RequestLinkWatcher from '@/components/pendientes/RequestLinkWatcher';
 import PendingDedup from '@/components/PendingDedup';
 import { AdopterListSkeleton } from '@/components/skeletons/ListSkeletons';
 import AdopterListToolbar from '@/components/myAdopters/AdopterListToolbar';
+import { saveHeldHeight } from '@/lib/heldHeight';
 import AdopterFiltersPanel from '@/components/myAdopters/AdopterFiltersPanel';
 import { getAdopterListPins, saveAdopterListPins } from '@/app/actions/settings';
 import { handledAsStale } from '@/lib/errorMessage';
@@ -287,6 +288,8 @@ export default function MyAdoptersPage() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     // The person's pinned filters (their own preference); the defaults until read, and if the read fails.
     const [pins, setPins] = useState<FilterKey[]>([...DEFAULT_PINS]);
+    /** The pins' first read has answered (or failed): the toolbar waits for it, so its chips appear once, with the list. */
+    const [pinsRead, setPinsRead] = useState(false);
     /** Bumped on every pin toggle: only the newest save's answer may change the screen, and the first read
      *  never overwrites a toggle made before it returned. */
     const pinSeq = useRef(0);
@@ -300,7 +303,8 @@ export default function MyAdoptersPage() {
                 savedPins.current = p;
                 if (pinSeq.current === 0) setPins(p);
             })
-            .catch(e => { resolveErrorId(e, 'MyAdopters.pins'); });
+            .catch(e => { resolveErrorId(e, 'MyAdopters.pins'); })
+            .finally(() => { if (active) setPinsRead(true); });
         return () => { active = false; };
     }, []);
     const togglePin = (k: FilterKey) => {
@@ -326,7 +330,9 @@ export default function MyAdoptersPage() {
     const openForm = useCallback((submissionId: string) => router.push(`/form-results/${submissionId}?from=adopters`), [router]);
     const currentEmail = session?.user?.email || '';
     const [adopters, setAdopters] = useState<Adopter[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [listLoading, setLoading] = useState(true);
+    // The list's skeleton stays until the pins are read too, so the toolbar (whose chips depend on them) lands in one piece.
+    const loading = listLoading || !pinsRead;
     // ENABLE_SHEET_IMPORT: the "Importar planilla" header link. Hidden until
     // the flag says otherwise, so it never flashes in for users without it.
     const [sheetImportEnabled, setSheetImportEnabled] = useState(false);
@@ -371,6 +377,20 @@ export default function MyAdoptersPage() {
         // toast/t are stable for this page; intentional one-time fetch on mount
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // The toolbar's height, saved once per visit when the list lands (0 when there is no toolbar: nobody yet), so
+    // the next visit's skeleton holds it from the first paint — the first row lands where the skeleton's was.
+    const toolbarRef = useRef<HTMLDivElement>(null);
+    const toolbarMeasured = useRef(false);
+    useEffect(() => {
+        if (loading || toolbarMeasured.current) return;
+        toolbarMeasured.current = true;
+        const search = searchFromView(view);
+        const frame = requestAnimationFrame(() => saveHeldHeight('my-adopters-toolbar', toolbarRef.current?.offsetHeight ?? 0, search));
+        return () => cancelAnimationFrame(frame);
+        // Once, as the list lands: later filter changes are the person's own doing, not a load.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading]);
 
     // Memoized (EM review, 2026-11-10): accounts reach ~4,700 people. Rows, counts, the filtered
     // + sorted list and the two rendered lists are rebuilt only when the data, a filter, the order
@@ -629,7 +649,7 @@ export default function MyAdoptersPage() {
                         </Link>
                         <h1 className="text-2xl font-semibold text-stone-900">{t('dashboard.my_adopters')}</h1>
                         {loading
-                            ? <span aria-hidden="true" className="h-5 w-8 rounded-full bg-stone-100 animate-pulse" />
+                            ? <span aria-hidden="true" className="h-5 w-8 rounded-full bg-stone-100 animate-pulse motion-reduce:animate-none" />
                             : <span className="text-sm text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">{adopters.length}</span>}
                     </div>
                     <div className="flex items-center gap-2">
@@ -658,7 +678,7 @@ export default function MyAdoptersPage() {
                 <Suspense fallback={null}><RequestLinkWatcher /></Suspense>
 
                 {!loading && adopters.length > 0 && (
-                    <AdopterListToolbar view={view} onView={setView} pins={pins} counts={counts}
+                    <AdopterListToolbar boxRef={toolbarRef} view={view} onView={setView} pins={pins} counts={counts}
                         total={adopters.length} shown={visible.length} onOpenPanel={() => setFiltersOpen(true)} t={t} />
                 )}
                 {filtersOpen && (
