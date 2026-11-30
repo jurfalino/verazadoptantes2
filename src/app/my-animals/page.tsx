@@ -7,19 +7,18 @@ import { adopterDisplayName } from '@/lib/adopterDisplay';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FileText } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useDateFormat, useRelativeTime } from '@/context/TimezoneContext';
 import { actorLabel } from '@/lib/userDisplay';
 import { formatAge } from '@/lib/ageUtils';
-import ShareFormMenu from '@/components/ShareFormMenu';
 import AnimalShareSheet from '@/components/AnimalShareSheet';
 import AnimalListingToggle from '@/components/AnimalListingToggle';
-import ShowcaseUrlChips from '@/components/ShowcaseUrlChips';
 import { useShowToast } from '@/components/ui/Toast';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
 import { handledAsStale } from '@/lib/errorMessage';
-import { myAnimalsTabCount, type MyAnimalsTabCounts } from '@/lib/myAnimalsTabCount';
+import type { MyAnimalsTabCounts } from '@/lib/myAnimalsTabCount';
+import { MyAnimalsHeader, MyAnimalsHint, MyAnimalsTabs } from '@/components/myAnimals/MyAnimalsTop';
+import { saveHeldHeight } from '@/lib/heldHeight';
 import { followupBadgeLabel } from '@/lib/followupBadgeLabel';
 import { isPubliclyListed, showableCount } from '@/domain/animalAccess';
 import { GENERAL_ROW_ID } from '@/domain/homeModules';
@@ -182,6 +181,18 @@ export default function MyAnimalsPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view]);
 
+    // The tab set is final once the first list has answered (its headers carry the two optional tabs' counts):
+    // from then on the bar holds nothing, and its height is saved for the next visit's first paint.
+    const tabsSettled = loadedView !== null || listError !== null;
+    const tabBarRef = useRef<HTMLDivElement>(null);
+    const tabsMeasured = useRef(false);
+    useEffect(() => {
+        if (loadedView === null || tabsMeasured.current) return;
+        tabsMeasured.current = true;
+        const frame = requestAnimationFrame(() => { if (tabBarRef.current) saveHeldHeight('my-animals-tabs', tabBarRef.current.offsetHeight); });
+        return () => cancelAnimationFrame(frame);
+    }, [loadedView]);
+
     const onPanelChanged = useCallback(() => reloadRef.current(), []);
     const hasLink = !!linkAnimal;
     /** Closes the panel; a deep link's params go with it, so the same notice opens it again. */
@@ -294,111 +305,18 @@ export default function MyAnimalsPage() {
     return (
         <div className="min-h-screen bg-stone-50 py-12 px-4">
             <div className="max-w-6xl mx-auto">
-                {/* Header */}
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                    <div className="flex items-center gap-4">
-                        <Link href="/" className="text-stone-500 hover:text-stone-700 transition-colors">
-                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
-                        </Link>
-                        <h1 className="text-3xl font-extrabold text-stone-900 tracking-tight">
-                            🐾 {t('dashboard.my_animals') || 'My Animals'}
-                        </h1>
-                    </div>
+                {/* Header: the same component the route skeleton paints. */}
+                <MyAnimalsHeader />
 
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <ShowcaseUrlChips />
-                        {userId && <ShareFormMenu userId={userId} />}
-                        <Link
-                            href="/my-animals/new"
-                            className="px-5 py-2.5 bg-teal-700 text-white font-semibold rounded-xl hover:bg-teal-600 transition-colors shadow-lg shadow-teal-700/20 whitespace-nowrap"
-                        >
-                            + {t('dashboard.add_animal') || 'Add Animal'}
-                        </Link>
-                    </div>
-                </div>
+                {/* Hint (form vs contract) and the tabs: the same component the route skeleton paints. */}
+                <MyAnimalsHint />
+                <MyAnimalsTabs view={view} loadedView={loadedView} listLength={animals.length} counts={counts}
+                    pendingCount={pendingCount} solicitudesCount={solicitudesCount} settled={tabsSettled} barRef={tabBarRef} />
 
-                {/* Hint: form vs contract (visible on all devices) */}
-                <div
-                    className="mb-4 flex gap-3 rounded-xl px-4 py-3 max-w-2xl"
-                    role="status"
-                    style={{ backgroundColor: 'var(--surface-muted)', border: '1px solid var(--border-default)', color: 'var(--text-secondary)' }}
-                >
-                    <span className="flex-shrink-0 text-base opacity-70" aria-hidden>💡</span>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                        {String(t('dashboard.share_buttons_hint') || '').trim() || 'Share the form with people interested in adopting; when they complete it the system will notify you. On each animal, share the contract when you have an adopter.'}
-                    </p>
-                </div>
-
-                {/* View Tabs */}
-                <div className="bg-white p-1.5 rounded-xl border border-stone-200 inline-flex flex-wrap gap-1 mb-4">
-                    <Link
-                        href="/my-animals?view=available"
-                        className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === 'available'
-                            ? 'bg-stone-800 text-white shadow-sm'
-                            : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'
-                            }`}
-                    >
-                        🏠 {t('dashboard.available') || 'Available'} ({myAnimalsTabCount('available', view, loadedView, animals.length, counts)})
-                    </Link>
-                    <Link
-                        href="/my-animals?view=adopted"
-                        className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === 'adopted'
-                            ? 'bg-stone-800 text-white shadow-sm'
-                            : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'
-                            }`}
-                    >
-                        ✅ {t('dashboard.already_adopted') || 'Already Adopted'} ({myAnimalsTabCount('adopted', view, loadedView, animals.length, counts)})
-                    </Link>
-                    {/* «Todos»: both tabs, newest activity first — where the homepage's
-                        «Ver los N animales» lands. */}
-                    <Link
-                        href="/my-animals?view=todos"
-                        data-testid="tab-todos"
-                        className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === 'todos'
-                            ? 'bg-stone-800 text-white shadow-sm'
-                            : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'
-                            }`}
-                    >
-                        {t('dashboard.all_animals_tab') || 'Todos'} ({myAnimalsTabCount('todos', view, loadedView, animals.length, counts)})
-                    </Link>
-                    {/* «Con controles pendientes»: where the homepage's «N animales más con
-                        controles pendientes» lands — those animals are otherwise split
-                        between the two tabs above. Only while there is one (or you are on it). */}
-                    {(view === 'pendientes' || (pendingCount ?? 0) > 0) && (
-                        <Link
-                            href="/my-animals?view=pendientes"
-                            data-testid="tab-pendientes"
-                            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === 'pendientes'
-                                ? 'bg-stone-800 text-white shadow-sm'
-                                : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'
-                                }`}
-                        >
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            {t('dashboard.pending_followups_tab') || 'Con controles pendientes'} ({myAnimalsTabCount('pendientes', view, loadedView, animals.length, counts)})
-                        </Link>
-                    )}
-                    {/* «Con solicitudes por evaluar»: where the homepage's «N animales más con
-                        solicitudes» lands — the animals with applications to evaluate. Only
-                        while there is one (or you are on it). */}
-                    {(view === 'solicitudes' || (solicitudesCount ?? 0) > 0) && (
-                        <Link
-                            href="/my-animals?view=solicitudes"
-                            data-testid="tab-solicitudes"
-                            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors ${view === 'solicitudes'
-                                ? 'bg-stone-800 text-white shadow-sm'
-                                : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'
-                                }`}
-                        >
-                            <FileText className="w-3.5 h-3.5" aria-hidden="true" />
-                            {t('evaluation.tab')} ({myAnimalsTabCount('solicitudes', view, loadedView, animals.length, counts)})
-                        </Link>
-                    )}
-                </div>
-
-                {/* Search & Filters. First load: its placeholder, since most rescuers have animals. */}
-                {animals.length === 0 && loading && <AnimalSearchSkeleton />}
+                {/* Search & Filters. First load: its placeholder, since most rescuers have animals — not on the two
+                    tabs that are usually short or empty (deep links from the home), where it would vanish and pull
+                    the empty state up. */}
+                {animals.length === 0 && loading && view !== 'pendientes' && view !== 'solicitudes' && <AnimalSearchSkeleton />}
                 {animals.length > 0 && (
                     <div className="flex flex-col sm:flex-row gap-3 mb-6">
                         {/* Text search */}
