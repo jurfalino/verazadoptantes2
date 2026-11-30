@@ -2,6 +2,12 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.22] - 2026-11-30
+
+### Tests
+- The in-app sign-in test looks for the sign-in message itself: on an iPhone inside Instagram the home's install card
+  (2.59.21) also names Instagram, so the old match found two texts. No change to the app.
+
 ## [2.59.21] - 2026-11-30
 
 ### Fixed — «Agregar animal» keeps what you typed if the phone closes the page
