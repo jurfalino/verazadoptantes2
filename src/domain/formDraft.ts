@@ -40,39 +40,20 @@ export function isUntouched<T extends object>(value: T, empty: T): boolean {
  * draft shape, a hand-edited value) falls back to the empty value, so a bad
  * draft can never break the form.
  */
-export function draftFields<T extends object>(stored: unknown, empty: T): T {
+export function draftFields<T extends object>(
+    stored: unknown,
+    empty: T,
+    /** Fields that only take some values (e.g. a unit): anything else falls back to empty. */
+    allowed: Partial<Record<keyof T, readonly unknown[]>> = {},
+): T {
     const out = { ...empty };
     if (!stored || typeof stored !== 'object') return out;
     const s = stored as Record<string, unknown>;
     for (const k of Object.keys(empty) as Array<keyof T & string>) {
-        if (typeof s[k] === typeof empty[k]) out[k] = s[k] as T[typeof k];
+        if (typeof s[k] !== typeof empty[k]) continue;
+        const only = allowed[k];
+        if (only && !only.includes(s[k])) continue;
+        out[k] = s[k] as T[typeof k];
     }
     return out;
-}
-
-/**
- * Where to send someone back to after a sign-in hiccup: a same-site path, never
- * another site (`//evil.com`, `https://…` on another host) and never the auth
- * pages themselves (that would loop). Accepts the absolute URL Auth.js keeps in
- * its callback-url cookie or a plain path. Anything doubtful → `/`.
- */
-export function safeReturnPath(raw: string | null | undefined, host: string | null | undefined): string {
-    if (!raw) return '/';
-    let path: string;
-    try {
-        if (raw.startsWith('/') && !raw.startsWith('//') && !raw.startsWith('/\\')) {
-            path = raw;
-        } else {
-            const u = new URL(raw);
-            if (!host || u.host !== host) return '/';
-            path = u.pathname + u.search;
-        }
-    } catch {
-        return '/';
-    }
-    if (path.startsWith('//') || path.startsWith('/\\')) return '/';
-    if (path === '/auth-error' || path.startsWith('/auth-error?') || path.startsWith('/auth-error/')) return '/';
-    if (path.startsWith('/api/auth')) return '/';
-    if (path === '/login' || path.startsWith('/login?')) return '/';
-    return path;
 }

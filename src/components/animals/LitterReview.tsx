@@ -36,13 +36,15 @@ interface Item {
     nameMatchAnswered: boolean;
 }
 
-export default function LitterReview({ animals, photos, sourceUrl, postDate, sameName, ageNote }: {
+export default function LitterReview({ animals, photos, sourceUrl, postDate, sameName, ageNote, onSaved }: {
     animals: ImportedAnimal[];
     photos: PostPhoto[];
     sourceUrl: string;
     postDate: string | null;
     sameName: Array<AnimalMatch | null>;
     ageNote?: string;
+    /** At least one animal was saved (the page forgets its form draft). */
+    onSaved?: () => void;
 }) {
     const { t } = useLanguage();
     const toast = useShowToast();
@@ -105,6 +107,7 @@ export default function LitterReview({ animals, photos, sourceUrl, postDate, sam
             }
         }
         setBusy(false);
+        if (saved.length > 0) onSaved?.();
         zarazTrack('animal_imported', { count: saved.length, litter: 1, failed: failed.length });
         if (failed.length > 0) {
             toast.error(t('errors.generic'), t('animalImport.litter_saved_partial').replace('{saved}', String(saved.length)).replace('{total}', String(toSave.length)).replace('{names}', list(failed)), lastErrorId);

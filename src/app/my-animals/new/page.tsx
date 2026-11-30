@@ -171,16 +171,18 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
 
     // The phone can close this tab while the camera is open (Android, low memory);
     // what was typed and the photos already added come back on return.
-    // Opened from the share sheet = new content, so no restore over it; a litter
-    // review isn't this form's fields, so nothing is stored meanwhile.
+    // Opened from the share sheet = new content, so no restore over it. While a
+    // post is in use nothing is stored: its link, photos and date can't come back
+    // with a draft, and an animal saved without them would lose its source.
     const draft = useFormDraft({
         form: 'animal-new',
         context: proposeTo,
         empty: EMPTY_ANIMAL_FIELDS,
+        allowed: { ageUnit: ['months', 'years'], neutered: ['', '1', '0'] },
         fields: formData,
         photos: pendingImages,
         restore: !share,
-        save: !litter,
+        save: !post,
         onRestore: (fields, photos) => { setFormData(fields); setPendingImages(photos); },
     });
 
@@ -515,6 +517,7 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
                         postDate={postDate}
                         sameName={matches?.sameName ?? post.extraction.animals.map(() => null)}
                         ageNote={ageNote}
+                        onSaved={draft.clear}
                     />
                 ) : (
                 <div className="bg-white p-5 rounded-xl border-2 border-teal-400/50 shadow-lg ring-4 ring-teal-50/50">

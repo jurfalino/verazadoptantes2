@@ -12,13 +12,18 @@ All notable changes to BuenAdoptante are documented here.
   opened from one); gone once the animal is saved. Opening the form from the phone's share sheet never restores
   over the shared post.
 - The photo being picked at the moment the phone closed the tab can't be kept — Android drops it with the tab.
+- While a post is being used («Cargar desde un post») nothing is kept: its link, photos and date can't come back
+  with a draft. Opening the form from the share sheet leaves an earlier draft untouched for next time.
+- A draft stays with the account that was signed in when the page opened, and drafts nobody came back to are deleted
+  after 7 days.
 
 ### Fixed — sign-in error after pressing Back
 - Pressing Back right after signing in with Google can reopen Google's page, which then fails our one-time check and
   showed «No pudimos iniciar tu sesión» although the person was still signed in. Now someone still signed in goes
   straight back to where they were going, without seeing anything. Signed out, «Iniciar sesión con Google» there now
   returns to that page instead of the home.
-- The blocked-adopter screen is unchanged (only the recoverable sign-in errors are affected, and only with a session).
+- The blocked-adopter screen is unchanged (only the recoverable sign-in errors are affected, and only with a session
+  that the rest of the app also accepts). The return address must be a page of this site that isn't a sign-in page.
 
 ## [2.59.20] - 2026-11-14
 

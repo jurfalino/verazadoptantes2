@@ -4,7 +4,7 @@ import AuthErrorRecovery from '@/components/AuthErrorRecovery';
 import { logger } from '@/lib/logger';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { safeReturnPath } from '@/domain/formDraft';
+import { isCurrentSession, safeReturnPath } from '@/domain/authReturnPath';
 
 /**
  * Error codes that a LEGITIMATE user can hit — all pre-callback OAuth failures
@@ -76,8 +76,13 @@ export default async function AuthErrorPage({
             const host = h.get('x-forwarded-host') ?? h.get('host');
             const target = jar.get('__Secure-authjs.callback-url')?.value ?? jar.get('authjs.callback-url')?.value;
             returnTo = safeReturnPath(target, host);
-            const { auth } = await import('@/auth');
-            signedIn = !!(await auth())?.user;
+            const [{ auth }, { REQUIRED_SESSION_VERSION }] = await Promise.all([import('@/auth'), import('@/auth.config')]);
+            const session = await auth();
+            // Same rule as the middleware: a session from before the last forced
+            // re-sign-in counts as signed out (else the middleware would just bounce
+            // them to the home and they'd never see the recovery page).
+            const ver = (session as unknown as { sessionVersion?: number } | null)?.sessionVersion;
+            signedIn = !!session?.user && isCurrentSession(ver, REQUIRED_SESSION_VERSION);
         } catch (e) {
             // Can't tell: show the recovery page, which always works.
             logger.warn('auth-error: session check failed, showing recovery', {

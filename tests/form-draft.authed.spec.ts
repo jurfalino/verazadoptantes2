@@ -86,4 +86,40 @@ test.describe('New-animal form draft', () => {
         const keys = await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('form-draft:')));
         expect(keys).toEqual([]);
     });
+
+    test('opening the form from the share sheet neither restores nor erases the draft', async ({ page }) => {
+        const name = `Fixture Draft kept ${Date.now()}`;
+        await openForm(page);
+        await page.locator('#animalName').fill(name);
+        await expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('form-draft:')).length)).toBe(1);
+
+        // A post shared from the phone (read stubbed, as in animal-import.authed.spec.ts).
+        const link = `https://www.instagram.com/p/FIXTUREDRAFTSHARE${Date.now()}/`;
+        const PX = PIXEL.toString('base64');
+        await page.route('**/api/import/fetch-content', route => route.fulfill({ status: 200, contentType: 'application/json',
+            body: JSON.stringify({ success: true, data: { text: 'post', images: [], sourceUrl: link, sourceType: 'instagram' } }) }));
+        await page.route('**/api/ai/extract-animals', route => route.fulfill({ status: 200, contentType: 'application/json',
+            body: JSON.stringify({ success: true, data: { animals: [{ name: 'Fixture Shared', species: 'cat', sex: '', neutered: '', ageValue: '', ageUnit: 'months', color: '', details: '', photos: [] }], postDate: null },
+                processedImages: [{ data: PX, mimeType: 'image/png' }], missingImages: 0 }) }));
+        await page.goto(`/import?shared=true&shared_url=${encodeURIComponent(link)}`);
+        await page.getByTestId('share-kind-animal').click({ timeout: 30000 });
+        await expect(page.locator('#animalName')).toHaveValue('Fixture Shared', { timeout: 30000 });
+        await expect(page.getByTestId('draft-restored')).toHaveCount(0);
+        await page.unrouteAll();
+
+        // The earlier draft is still there for the plain form.
+        await openForm(page);
+        await expect(page.getByTestId('draft-restored')).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('#animalName')).toHaveValue(name);
+    });
+
+    test('drafts older than 7 days are swept, whoever they belong to', async ({ page }) => {
+        await page.evaluate(() => {
+            localStorage.setItem('form-draft:animal-new:someone-else:-', JSON.stringify({ savedAt: Date.now() - 8 * 24 * 3600 * 1000, fields: { animalName: 'old' } }));
+            localStorage.setItem('form-draft:animal-new:someone-else:req-1', JSON.stringify({ savedAt: Date.now() - 3600 * 1000, fields: { animalName: 'recent' } }));
+        });
+        await openForm(page);
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('form-draft:animal-new:someone-else:-'))).toBeNull();
+        expect(await page.evaluate(() => localStorage.getItem('form-draft:animal-new:someone-else:req-1'))).not.toBeNull();
+    });
 });

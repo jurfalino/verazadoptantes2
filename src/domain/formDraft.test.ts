@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FORM_DRAFT_TTL_MS, draftFields, formDraftKey, isDraftFresh, isUntouched, safeReturnPath } from './formDraft';
+import { FORM_DRAFT_TTL_MS, draftFields, formDraftKey, isDraftFresh, isUntouched } from './formDraft';
 
 const EMPTY = { name: '', species: 'cat', unit: 'months' as 'months' | 'years' };
 
@@ -42,32 +42,9 @@ describe('draftFields', () => {
         expect(draftFields(null, EMPTY)).toEqual(EMPTY);
         expect(draftFields('nope', EMPTY)).toEqual(EMPTY);
     });
-});
-
-describe('safeReturnPath', () => {
-    const host = 'buenadoptante.org';
-    it('takes the path from a same-site absolute URL (the Auth.js cookie)', () => {
-        expect(safeReturnPath('https://buenadoptante.org/my-animals/new', host)).toBe('/my-animals/new');
-        expect(safeReturnPath('https://buenadoptante.org/my-animals/new?proponer=abc', host)).toBe('/my-animals/new?proponer=abc');
-    });
-    it('accepts a plain path', () => {
-        expect(safeReturnPath('/my-adopters', host)).toBe('/my-adopters');
-    });
-    it('never leaves the site', () => {
-        expect(safeReturnPath('https://evil.com/x', host)).toBe('/');
-        expect(safeReturnPath('//evil.com/x', host)).toBe('/');
-        expect(safeReturnPath('/\\evil.com', host)).toBe('/');
-        expect(safeReturnPath('https://buenadoptante.org.evil.com/x', host)).toBe('/');
-        expect(safeReturnPath('https://buenadoptante.org/x', null)).toBe('/');
-        expect(safeReturnPath('javascript:alert(1)', host)).toBe('/');
-    });
-    it('never loops back into the auth pages', () => {
-        expect(safeReturnPath('/auth-error?error=Configuration', host)).toBe('/');
-        expect(safeReturnPath('https://buenadoptante.org/api/auth/callback/google', host)).toBe('/');
-        expect(safeReturnPath('/login', host)).toBe('/');
-    });
-    it('falls back to home when empty', () => {
-        expect(safeReturnPath('', host)).toBe('/');
-        expect(safeReturnPath(null, host)).toBe('/');
+    it('drops values outside a field\'s allowed set', () => {
+        const allowed = { unit: ['months', 'years'] as const };
+        expect(draftFields({ name: 'Michi', unit: 'weeks' }, EMPTY, allowed)).toEqual({ ...EMPTY, name: 'Michi' });
+        expect(draftFields({ unit: 'years' }, EMPTY, allowed)).toEqual({ ...EMPTY, unit: 'years' });
     });
 });
