@@ -21,9 +21,10 @@
 import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { HeldBlock } from '@/components/skeletons/HeldBlock';
+import { PULSE } from '@/components/skeletons/pulse';
 
 /** The pulse every loading block uses — still under «reduce motion». */
-export const PULSE = 'animate-pulse motion-reduce:animate-none';
+export { PULSE };
 
 export function SkeletonBar({ className = '' }: { className?: string }) {
     return <div className={`bg-stone-200 rounded ${className}`} />;

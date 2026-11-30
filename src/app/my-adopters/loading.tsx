@@ -16,7 +16,8 @@
  * Theme-safe: themed base classes only, no `dark:` variants (see project_theming).
  */
 import { PendingDedupPlaceholder } from '@/components/pendientes/PendingDedupPlaceholder';
-import { AdopterListSkeleton, PULSE, SkeletonBar } from '@/components/skeletons/ListSkeletons';
+import { AdopterListSkeleton, SkeletonBar } from '@/components/skeletons/ListSkeletons';
+import { PULSE } from '@/components/skeletons/pulse';
 
 export default function MyAdoptersLoading() {
     return (

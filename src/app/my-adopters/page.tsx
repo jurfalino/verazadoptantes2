@@ -331,8 +331,17 @@ export default function MyAdoptersPage() {
     const currentEmail = session?.user?.email || '';
     const [adopters, setAdopters] = useState<Adopter[]>([]);
     const [listLoading, setLoading] = useState(true);
-    // The list's skeleton stays until the pins are read too, so the toolbar (whose chips depend on them) lands in one piece.
-    const loading = listLoading || !pinsRead;
+    // The list's skeleton waits for the pins too, so the toolbar (whose chips depend on them) lands in one piece —
+    // but never long: a server action can be queued behind others, or dropped entirely (Next 15 discards the queue
+    // on a history.replaceState, e.g. NotificationEmailLanding cleaning an email link's address). After 600 ms the
+    // list shows with the default pins and the person's own pins replace them when they arrive.
+    const [pinsWaitOver, setPinsWaitOver] = useState(false);
+    useEffect(() => {
+        if (listLoading || pinsRead) return;
+        const id = setTimeout(() => setPinsWaitOver(true), 600);
+        return () => clearTimeout(id);
+    }, [listLoading, pinsRead]);
+    const loading = listLoading || (!pinsRead && !pinsWaitOver);
     // ENABLE_SHEET_IMPORT: the "Importar planilla" header link. Hidden until
     // the flag says otherwise, so it never flashes in for users without it.
     const [sheetImportEnabled, setSheetImportEnabled] = useState(false);
@@ -385,6 +394,8 @@ export default function MyAdoptersPage() {
     useEffect(() => {
         if (loading || toolbarMeasured.current) return;
         toolbarMeasured.current = true;
+        // A failed or empty load has no toolbar: saving 0 would make the next visit's skeleton hold no space.
+        if (!toolbarRef.current) return;
         const search = searchFromView(view);
         const frame = requestAnimationFrame(() => saveHeldHeight('my-adopters-toolbar', toolbarRef.current?.offsetHeight ?? 0, search));
         return () => cancelAnimationFrame(frame);

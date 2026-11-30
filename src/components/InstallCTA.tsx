@@ -73,6 +73,15 @@ function withIcons(text: string, moreLabel: string) {
         part === '{share}' ? <ShareIcon key={i} /> : part === '{more}' ? <MoreIcon key={i} label={moreLabel} /> : <span key={i}>{part}</span>);
 }
 
+/**
+ * «Instalar» / «Copiar enlace»: the matrix compact primary, in `--brand-dark` (#0f766e in both themes, 5.47:1
+ * with white; hover teal-800, 7.58:1). The shared primary (bg-teal-600, remapped) measures 3.74:1 light /
+ * 2.49:1 dark — under AA for this 13px label (see app/funcionalidades/page.tsx).
+ */
+const INSTALL_PRIMARY = buttonClasses({ size: 'compact' })
+    .replace('bg-teal-600', 'bg-[var(--brand-dark)]')
+    .replace('hover:bg-teal-700', 'hover:bg-teal-800');
+
 export default function InstallCTA() {
     const { t } = useLanguage();
     const toast = useShowToast();
@@ -222,11 +231,11 @@ export default function InstallCTA() {
                     {/* pl-14 = the 40px icon tile + the 16px gap: the buttons line up with the text. */}
                     <div className="mt-3 pl-14 flex flex-wrap gap-2">
                         {variant === 'ios_open_safari' ? (
-                            <button type="button" data-testid="install-card-copy-link" onClick={copyLink} className={buttonClasses({ size: 'compact' })}>
+                            <button type="button" data-testid="install-card-copy-link" onClick={copyLink} className={INSTALL_PRIMARY}>
                                 {t('installCard.copy_link')}
                             </button>
                         ) : (
-                            <button type="button" data-testid="install-card-install" onClick={install} disabled={prompting} className={buttonClasses({ size: 'compact' })}>
+                            <button type="button" data-testid="install-card-install" onClick={install} disabled={prompting} className={INSTALL_PRIMARY}>
                                 {t('installCard.install')}
                             </button>
                         )}

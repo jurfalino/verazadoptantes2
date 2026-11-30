@@ -63,7 +63,8 @@ function expectStill(s: Sample[], label: string) {
 }
 
 /** Hydration problems the held heights could cause (a mismatch, a script React built on the client). */
-const HYDRATION = /hydrat|did not match|server rendered|Encountered a script tag/i;
+// The production build (e2e-cf) logs hydration failures only as minified React errors.
+const HYDRATION = /hydrat|did not match|server rendered|Encountered a script tag|Minified React error #(418|419|421|422|423|425)/i;
 function watchHydration(page: Page): string[] {
     const errors: string[] = [];
     page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && HYDRATION.test(m.text())) errors.push(m.text().slice(0, 300)); });

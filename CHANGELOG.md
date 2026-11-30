@@ -25,6 +25,20 @@ All notable changes to BuenAdoptante are documented here.
 - The blocked-adopter screen is unchanged (only the recoverable sign-in errors are affected, and only with a session
   that the rest of the app also accepts). The return address must be a page of this site that isn't a sign-in page.
 
+### Changed — «Instalá la app» card, review of 2.59.20 (Jon 2026-11-14)
+- No card on computers, only on phones and tablets (decision A).
+- iPhone/iPad outside Safari (Instagram, Chrome…): «Abrí esta página en Safari para instalarla» and «Copiar enlace»
+  instead of Safari steps that can't be followed there. The Safari steps say where Share really is: iPhone
+  «abajo», iPad «arriba a la derecha».
+- Android: the browser's install offer is caught as soon as the page starts loading, so the card shows even when
+  the offer came before the home was on screen, or on another page of the visit. The floating install bar shares
+  the same offer and the card's 30-day «Ahora no», and never shows on the home.
+
+### Fixed — Mis adoptantes / Mis animales: nothing moves when arriving from inside the app either
+- The «hold last visit's height» fix now also applies when opening the list from the home or the menu, not only on a
+  full page load. The loading toolbar, header, hint and tabs are the real ones, so the hand-off to the list moves
+  nothing on a phone. One «Cargando» for screen readers; the pulse stops under reduced motion.
+
 ## [2.59.20] - 2026-11-14
 
 ### Changed — home «Instalá la app» card, option C (Jon 2026-11-12)
