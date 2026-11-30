@@ -2,7 +2,9 @@ export const runtime = 'edge';
 import AuthErrorReportForm from '@/components/AuthErrorReportForm';
 import AuthErrorRecovery from '@/components/AuthErrorRecovery';
 import { logger } from '@/lib/logger';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { safeReturnPath } from '@/domain/formDraft';
 
 /**
  * Error codes that a LEGITIMATE user can hit — all pre-callback OAuth failures
@@ -57,6 +59,34 @@ export default async function AuthErrorPage({
     searchParams: Promise<{ error?: string; code?: string }>;
 }) {
     const { error, code } = await searchParams;
+    const recoverable = !!error && RECOVERABLE_ERROR_CODES.has(error);
+
+    // Recoverable codes only (never AccessDenied & co. — the stonewall below must
+    // stay exactly as it is for a blocked adopter): where the person was going,
+    // and whether they are in fact still signed in. Pressing Back after signing in
+    // replays Google's page with a used one-time check, which lands here with
+    // `Configuration` while the session is perfectly valid (2026-11-24, an Android
+    // rescuer bounced out of /my-animals/new). A blocked adopter never has a
+    // session, so sending signed-in people on exposes nothing.
+    let returnTo = '/';
+    let signedIn = false;
+    if (recoverable) {
+        try {
+            const [h, jar] = await Promise.all([headers(), cookies()]);
+            const host = h.get('x-forwarded-host') ?? h.get('host');
+            const target = jar.get('__Secure-authjs.callback-url')?.value ?? jar.get('authjs.callback-url')?.value;
+            returnTo = safeReturnPath(target, host);
+            const { auth } = await import('@/auth');
+            signedIn = !!(await auth())?.user;
+        } catch (e) {
+            // Can't tell: show the recovery page, which always works.
+            logger.warn('auth-error: session check failed, showing recovery', {
+                error: error ?? null,
+                reason: e instanceof Error ? e.message : String(e),
+            });
+        }
+    }
+
     try {
         const h = await headers();
         logger.warn('auth-error page hit', {
@@ -68,6 +98,9 @@ export default async function AuthErrorPage({
             cfRay: h.get('cf-ray') ?? null,
             userAgent: h.get('user-agent')?.slice(0, 200) ?? null,
             referer: h.get('referer') ?? null,
+            // 'sent-back' = still signed in, sent on without seeing anything.
+            outcome: !recoverable ? 'stonewall' : signedIn ? 'sent-back' : 'recovery',
+            returnTo: recoverable ? returnTo : null,
         });
     } catch {
         // Headers / logger unavailable — page still renders. Diagnostic only.
@@ -77,8 +110,10 @@ export default async function AuthErrorPage({
     // the honest recovery page. Everything else — AccessDenied, Default, null, or
     // any code the login gate might emit — falls through to the intentional
     // "looks broken" stonewall below (safe-by-default; see RECOVERABLE_ERROR_CODES).
-    if (error && RECOVERABLE_ERROR_CODES.has(error)) {
-        return <AuthErrorRecovery />;
+    // Outside any try/catch: redirect() works by throwing.
+    if (recoverable && signedIn) redirect(returnTo);
+    if (recoverable) {
+        return <AuthErrorRecovery returnTo={returnTo} />;
     }
 
     return (

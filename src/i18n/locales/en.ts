@@ -1720,6 +1720,7 @@ export const en = {
     },
     wizard: {
         title: 'Record activity',
+        draft_restored: 'We restored what you had filled in.',
         start_over: 'Start over',
         start_over_tooltip: 'Discard draft and start over',
         start_over_confirm: 'Discard what you typed and start over?',

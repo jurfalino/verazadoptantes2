@@ -28,6 +28,7 @@ import { SamePostNotice, SameNameNotice } from '@/components/animals/ImportMatch
 import { storePostPhotos, mergeIntoAnimal, birthDateFor } from '@/components/animals/importSave';
 import { findAnimalImportMatches, type AnimalImportMatches } from '@/app/actions/animalImport';
 import { takeSharedImages } from '@/lib/shareTargetCache';
+import { useFormDraft } from '@/lib/formDraft';
 
 /** Compress image to max 1200px and JPEG 80% */
 function compressImage(file: File): Promise<string> {
@@ -168,6 +169,21 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
         : null;
     const ageNote = postDate ? t('animalImport.age_note').replace('{date}', dateFmt({ day: 'numeric', month: 'long' }) ?? '') : undefined;
 
+    // The phone can close this tab while the camera is open (Android, low memory);
+    // what was typed and the photos already added come back on return.
+    // Opened from the share sheet = new content, so no restore over it; a litter
+    // review isn't this form's fields, so nothing is stored meanwhile.
+    const draft = useFormDraft({
+        form: 'animal-new',
+        context: proposeTo,
+        empty: EMPTY_ANIMAL_FIELDS,
+        fields: formData,
+        photos: pendingImages,
+        restore: !share,
+        save: !litter,
+        onRestore: (fields, photos) => { setFormData(fields); setPendingImages(photos); },
+    });
+
     useEffect(() => {
         if (!share) return;
         // At once: a reload must not read the post again, and the caption must not linger in the address.
@@ -226,6 +242,7 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
             const name = nameMatch.name || formData.animalName;
             if (r.photosFailed > 0) toast.error(t('animalImport.merged').replace('{name}', name), t('animalImport.photos_not_saved').replace('{n}', String(r.photosFailed)), r.errorIds[0]);
             else toast.success(t('toast.saved_title'), t('animalImport.merged').replace('{name}', name));
+            draft.clear();
             zarazTrack('animal_import_merged', { photos: postSel.size });
             router.push(`/my-animals/${encodeURIComponent(nameMatch.id)}`);
         } catch (e) {
@@ -388,6 +405,9 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
             }
 
             const result = await saveAdoption(payload);
+            // Saved: the draft goes now, before photos and proposing — a retry after a
+            // later failure must not bring the form back and create the animal twice.
+            if (result?.id) draft.clear();
 
             // Upload any NEW pending images
             if (pendingImages.length > 0 && (result?.id || editId)) {
@@ -498,6 +518,24 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
                     />
                 ) : (
                 <div className="bg-white p-5 rounded-xl border-2 border-teal-400/50 shadow-lg ring-4 ring-teal-50/50">
+                    {draft.restored && (
+                        <div data-testid="draft-restored" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-4 py-3 mb-4 bg-teal-50 border border-teal-200 text-sm text-teal-800">
+                            <span className="[overflow-wrap:anywhere]">{t('wizard.draft_restored')}</span>
+                            <button
+                                type="button"
+                                data-testid="draft-start-over"
+                                onClick={() => {
+                                    if (!window.confirm(t('wizard.start_over_confirm'))) return;
+                                    draft.discard();
+                                    setFormData(EMPTY_ANIMAL_FIELDS);
+                                    setPendingImages([]);
+                                }}
+                                className="font-semibold text-teal-700 hover:text-teal-900 underline underline-offset-2"
+                            >
+                                {t('wizard.start_over')}
+                            </button>
+                        </div>
+                    )}
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <AnimalFields value={formData} onChange={setFormData} nudge={single} ageNote={single ? ageNote : undefined} />
 

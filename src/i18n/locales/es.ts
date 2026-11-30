@@ -1727,6 +1727,7 @@ export const es = {
     },
     wizard: {
         title: 'Registrar actividad',
+        draft_restored: 'Recuperamos lo que habías cargado.',
         start_over: 'Empezar de nuevo',
         start_over_tooltip: 'Descartar borrador y empezar de nuevo',
         start_over_confirm: '¿Descartar lo que escribiste y empezar de nuevo?',

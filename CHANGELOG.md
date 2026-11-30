@@ -2,6 +2,24 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.21] - 2026-11-30
+
+### Fixed — «Agregar animal» keeps what you typed if the phone closes the page
+- On Android, opening the camera or gallery from «+ Agregar Foto» can make the phone close the browser tab; on return
+  the page reloaded empty and the whole form had to be filled again (PostHog session 2026-11-24, a rescuer on a
+  low-end phone). Now what was typed and the photos already added come back, with «Recuperamos lo que habías
+  cargado.» and «Empezar de nuevo». Kept for 7 days on that device, per account (and per request when the form was
+  opened from one); gone once the animal is saved. Opening the form from the phone's share sheet never restores
+  over the shared post.
+- The photo being picked at the moment the phone closed the tab can't be kept — Android drops it with the tab.
+
+### Fixed — sign-in error after pressing Back
+- Pressing Back right after signing in with Google can reopen Google's page, which then fails our one-time check and
+  showed «No pudimos iniciar tu sesión» although the person was still signed in. Now someone still signed in goes
+  straight back to where they were going, without seeing anything. Signed out, «Iniciar sesión con Google» there now
+  returns to that page instead of the home.
+- The blocked-adopter screen is unchanged (only the recoverable sign-in errors are affected, and only with a session).
+
 ## [2.59.20] - 2026-11-14
 
 ### Changed — home «Instalá la app» card, option C (Jon 2026-11-12)
