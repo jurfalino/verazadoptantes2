@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    appliedCount, DEFAULT_PINS, matches, nameMatches, PIN_MAX, ratingLevel, sanitizePins, searchFromView, sortRows,
+    appliedCount, DEFAULT_PINS, isFilteredListSearch, matches, nameMatches, PIN_MAX, ratingLevel, sanitizePins, searchFromView, sortRows,
     viewFromSearch, type FilterKey, type ListRow,
 } from './adopterListView';
 
@@ -120,5 +120,28 @@ describe('URL', () => {
     it('appliedCount: filters + the search; never the order', () => {
         expect(appliedCount({ selected: sel('rating:1'), sort: 'best', q: ' x ' })).toBe(2);
         expect(appliedCount({ selected: sel(), sort: 'best', q: '' })).toBe(0);
+    });
+});
+
+describe('isFilteredListSearch — which held toolbar height a /my-adopters address loads with', () => {
+    it('a filter or a search narrows the list; the order alone does not', () => {
+        expect(isFilteredListSearch('?filtro=posts')).toBe(true);
+        expect(isFilteredListSearch('?orden=viejos&calificacion=1,2')).toBe(true);
+        expect(isFilteredListSearch('?alerta=conviviente')).toBe(true);
+        expect(isFilteredListSearch('?q=ana')).toBe(true);
+        expect(isFilteredListSearch('')).toBe(false);
+        expect(isFilteredListSearch('?orden=viejos')).toBe(false);
+        expect(isFilteredListSearch('?solicitud=abc')).toBe(false);
+        expect(isFilteredListSearch('?q=')).toBe(false);
+    });
+
+    it('agrees with searchFromView: an applied view writes a filtered address, an unapplied one does not', () => {
+        const views = [
+            { selected: new Set<FilterKey>(['src:post']), sort: 'new' as const, q: '' },
+            { selected: new Set<FilterKey>(), sort: 'old' as const, q: 'ana' },
+            { selected: new Set<FilterKey>(), sort: 'old' as const, q: '' },
+            { selected: new Set<FilterKey>(), sort: 'new' as const, q: '  ' },
+        ];
+        for (const v of views) expect(isFilteredListSearch(searchFromView(v))).toBe(appliedCount(v) > 0);
     });
 });

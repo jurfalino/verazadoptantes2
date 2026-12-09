@@ -494,7 +494,59 @@ const MANIFEST = '.next/server/server-reference-manifest.json';
 //                              availableWhere: available or fostered, added by the caller or an org-mate),
 //                              with name, species, sex, colour, lead photo and the count of open
 //                              applications — what /my-animals already shows that caller. Read-only.
-const EXPECTED_ACTIONS = 191;
+// 193 (Jon 2026-11-13, «Sumar a un animal» is reversible): two exports in src/app/actions/applications.ts,
+// imported by ApplicantDetailPanel. What a stranger can do with them:
+//   withdrawProposal(generalApplicationId)  session required (signed out → unauthorized); the id is shape-checked;
+//                              the caller must pass loadAuthorizedApplication (the form link's team, or the animal
+//                              owner's team, or admin) — else not_found, nothing written. Only acts on a general form
+//                              in state «proposed»: deletes its team-added candidacy ONLY while it is still open and
+//                              no contract link was ever issued for that animal to either profile of the form (one
+//                              statement), then reopens the form. Writes no observation, history or notice.
+//   changeProposedAnimal(generalApplicationId, animalId)  the same gate plus the «¿Es la misma persona?» lock, then
+//                              the same withdraw and the existing proposeAuthorized (animal in the caller's and the
+//                              form link's team, takes contracts). On refusal it restores the first animal.
+// 194 (Jon 2026-11-13, senior EM review I-3: «Pendientes de revisar» must not fully load every general form):
+// one export in src/app/actions/applications.ts, imported by PendingDedup. What a stranger can do with it:
+//   getGeneralRequestRows({ heal? })  takes only a boolean; session required (signed out → an empty list). Lists the
+//                              CALLER's team's general forms still to evaluate (generalScopeWhere + isToDo) with the
+//                              name, sent time, species / life stage and an asked animal named only when it is the
+//                              caller's team's own and not deleted — the same rows the home card already shows that
+//                              caller. `heal` runs the existing per-team heal (forms missing their application).
+// 197 (2026-11-13, group branding — «Personalizar» on a group card): the three exports of
+// src/app/actions/groupBranding.ts, imported by GroupBrandingSection. MEASURED (npm run build): 191 → 194 on its branch; 194 → 197 after merging staging (v2.59.16).
+// What a stranger can do with them — all three read the caller from the session (signed out → generic,
+// logged), refuse with `disabled` while ENABLE_GROUP_BRANDING is off, and refuse with `forbidden`
+// unless `orgId` is a string naming a group the caller is a member of (getMemberOrgIds), before
+// anything else is read or written:
+//   getGroupBranding(orgId)    reads only: that group's theme, accent, links, image URLs and who changed
+//                              them last — what any member sees on the card.
+//   saveGroupBranding(orgId, input)  theme and accent must be one of the fixed values; each link goes
+//                              through normalizeSocialLink (instagram/facebook hosts only, website http(s)
+//                              only and stored as https, javascript:/data: refused, length-capped) — a bad value is refused
+//                              with its field named and nothing is stored. Writes only that group's row; audited.
+//   setGroupImage(orgId, kind, dataUrl|null)  kind must be logo|banner; a data URL must be ≤ 750 000 chars,
+//                              declared JPEG/PNG/WEBP AND carry matching magic bytes (checkOrgImageDataUrl) —
+//                              SVG, GIF and HTML are refused. Stored at orgs/<orgId>/<kind>-<uuid> in the
+//                              public bucket (membership checked first, so no stranger picks the key); null
+//                              clears the URL. Audited.
+// 198 (Jon 2026-11-14, «Cargar un animal desde un post»): one export in src/app/actions/animalImport.ts (195 on its
+// branch; 197 → 198 after merging staging v2.59.17),
+// imported by the «Agregar animal» page. What a stranger can do with it:
+//   findAnimalImportMatches({ sourceUrls, animals })  read-only; session required (signed out → getUser throws).
+//                              Input is zod-bounded (≤3 links of ≤2000 chars, ≤12 {name ≤80, species ≤40}). Answers
+//                              (a) the CALLER's team's animals loaded from the same post: id, name, species, sex, lead
+//                              public photo, created time, and the animal's own fields (neutered, colour, microchip,
+//                              details, birth date, post link) — what /my-animals/[id] already shows and edits for
+//                              them; (b) OTHER rescuers'
+//                              animals loaded from the same post: id, name, species, the owner's public display name
+//                              and group, and the public catalogue link only when the animal is publicly listed —
+//                              exactly what /my-animals/[id] «en buenas manos» shows any signed-in visitor (never an
+//                              email); only animals offered for adoption (available / foster / adopted), never an
+//                              animal named in a report; (c) per given name, the caller's team's animal still
+//                              looking for a home with the same name and species (myAnimalsScope.availableWhere), with
+//                              the same fields as (a).
+//                              Probing for another rescuer's animal needs its exact post link, which is public.
+const EXPECTED_ACTIONS = 198;
 
 let manifest;
 try {

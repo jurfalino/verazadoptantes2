@@ -4,7 +4,7 @@ export const runtime = 'edge';
 import { useLanguage } from '@/context/LanguageContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, FileText, Search } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { RatingBadge } from '@/components/RatingBadge';
@@ -14,8 +14,11 @@ import { RatingExplainer } from '@/components/RatingExplainer';
 import { useShowToast } from '@/components/ui/Toast';
 import { timeAgo, timeAgoSeconds } from '@/lib/timeAgo';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
+import RequestLinkWatcher from '@/components/pendientes/RequestLinkWatcher';
 import PendingDedup from '@/components/PendingDedup';
+import { AdopterListSkeleton } from '@/components/skeletons/ListSkeletons';
 import AdopterListToolbar from '@/components/myAdopters/AdopterListToolbar';
+import { saveHeldHeight } from '@/lib/heldHeight';
 import AdopterFiltersPanel from '@/components/myAdopters/AdopterFiltersPanel';
 import { getAdopterListPins, saveAdopterListPins } from '@/app/actions/settings';
 import { handledAsStale } from '@/lib/errorMessage';
@@ -285,6 +288,8 @@ export default function MyAdoptersPage() {
     const [filtersOpen, setFiltersOpen] = useState(false);
     // The person's pinned filters (their own preference); the defaults until read, and if the read fails.
     const [pins, setPins] = useState<FilterKey[]>([...DEFAULT_PINS]);
+    /** The pins' first read has answered (or failed): the toolbar waits for it, so its chips appear once, with the list. */
+    const [pinsRead, setPinsRead] = useState(false);
     /** Bumped on every pin toggle: only the newest save's answer may change the screen, and the first read
      *  never overwrites a toggle made before it returned. */
     const pinSeq = useRef(0);
@@ -298,7 +303,8 @@ export default function MyAdoptersPage() {
                 savedPins.current = p;
                 if (pinSeq.current === 0) setPins(p);
             })
-            .catch(e => { resolveErrorId(e, 'MyAdopters.pins'); });
+            .catch(e => { resolveErrorId(e, 'MyAdopters.pins'); })
+            .finally(() => { if (active) setPinsRead(true); });
         return () => { active = false; };
     }, []);
     const togglePin = (k: FilterKey) => {
@@ -324,7 +330,18 @@ export default function MyAdoptersPage() {
     const openForm = useCallback((submissionId: string) => router.push(`/form-results/${submissionId}?from=adopters`), [router]);
     const currentEmail = session?.user?.email || '';
     const [adopters, setAdopters] = useState<Adopter[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [listLoading, setLoading] = useState(true);
+    // The list's skeleton waits for the pins too, so the toolbar (whose chips depend on them) lands in one piece —
+    // but never long: a server action can be queued behind others, or dropped entirely (Next 15 discards the queue
+    // on a history.replaceState, e.g. NotificationEmailLanding cleaning an email link's address). After 600 ms the
+    // list shows with the default pins and the person's own pins replace them when they arrive.
+    const [pinsWaitOver, setPinsWaitOver] = useState(false);
+    useEffect(() => {
+        if (listLoading || pinsRead) return;
+        const id = setTimeout(() => setPinsWaitOver(true), 600);
+        return () => clearTimeout(id);
+    }, [listLoading, pinsRead]);
+    const loading = listLoading || (!pinsRead && !pinsWaitOver);
     // ENABLE_SHEET_IMPORT: the "Importar planilla" header link. Hidden until
     // the flag says otherwise, so it never flashes in for users without it.
     const [sheetImportEnabled, setSheetImportEnabled] = useState(false);
@@ -369,6 +386,22 @@ export default function MyAdoptersPage() {
         // toast/t are stable for this page; intentional one-time fetch on mount
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // The toolbar's height, saved once per visit when the list lands (0 when there is no toolbar: nobody yet), so
+    // the next visit's skeleton holds it from the first paint — the first row lands where the skeleton's was.
+    const toolbarRef = useRef<HTMLDivElement>(null);
+    const toolbarMeasured = useRef(false);
+    useEffect(() => {
+        if (loading || toolbarMeasured.current) return;
+        toolbarMeasured.current = true;
+        // A failed or empty load has no toolbar: saving 0 would make the next visit's skeleton hold no space.
+        if (!toolbarRef.current) return;
+        const search = searchFromView(view);
+        const frame = requestAnimationFrame(() => saveHeldHeight('my-adopters-toolbar', toolbarRef.current?.offsetHeight ?? 0, search));
+        return () => cancelAnimationFrame(frame);
+        // Once, as the list lands: later filter changes are the person's own doing, not a load.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading]);
 
     // Memoized (EM review, 2026-11-10): accounts reach ~4,700 people. Rows, counts, the filtered
     // + sorted list and the two rendered lists are rebuilt only when the data, a filter, the order
@@ -592,14 +625,6 @@ export default function MyAdoptersPage() {
                                 </div>
                             )), [visible, openForm, t]);
 
-    if (loading) {
-        return (
-            <div className="min-h-screen bg-stone-50 py-12 px-4 flex items-center justify-center">
-                <div className="text-stone-500">{t('common.loading')}</div>
-            </div>
-        );
-    }
-
     const onlyFilter = view.selected.size === 1 && !view.q.trim() ? [...view.selected][0] : null;
     // A computer sorts with the column headers: one tap sorts (`first`), a second reverses (`second`).
     // `firstDir`: which way `first` runs — A–Z and «peor primero» go up, «más nuevos» goes down.
@@ -634,7 +659,9 @@ export default function MyAdoptersPage() {
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" /></svg>
                         </Link>
                         <h1 className="text-2xl font-semibold text-stone-900">{t('dashboard.my_adopters')}</h1>
-                        <span className="text-sm text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">{adopters.length}</span>
+                        {loading
+                            ? <span aria-hidden="true" className="h-5 w-8 rounded-full bg-stone-100 animate-pulse motion-reduce:animate-none" />
+                            : <span className="text-sm text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">{adopters.length}</span>}
                     </div>
                     <div className="flex items-center gap-2">
                         {sheetImportEnabled && (
@@ -659,9 +686,10 @@ export default function MyAdoptersPage() {
                     The section carries its own #pendientes anchor (the per-row
                     "🔍 Posible duplicado" pill and the notifications link there). */}
                 <PendingDedup />
+                <Suspense fallback={null}><RequestLinkWatcher /></Suspense>
 
-                {adopters.length > 0 && (
-                    <AdopterListToolbar view={view} onView={setView} pins={pins} counts={counts}
+                {!loading && adopters.length > 0 && (
+                    <AdopterListToolbar boxRef={toolbarRef} view={view} onView={setView} pins={pins} counts={counts}
                         total={adopters.length} shown={visible.length} onOpenPanel={() => setFiltersOpen(true)} t={t} />
                 )}
                 {filtersOpen && (
@@ -669,7 +697,11 @@ export default function MyAdoptersPage() {
                         shown={visible.length} onClose={() => setFiltersOpen(false)} t={t} />
                 )}
 
-                {adopters.length === 0 ? (
+                {/* While the list loads: its skeleton, under the real header and the
+                    duplicates section (which loads alongside instead of after). */}
+                {loading ? (
+                    <AdopterListSkeleton />
+                ) : adopters.length === 0 ? (
                     <div className="bg-white rounded-2xl p-12 text-center border border-stone-200 shadow-sm">
                         <div className="w-14 h-14 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-4 text-stone-500">
                             <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>

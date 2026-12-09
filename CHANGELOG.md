@@ -2,6 +2,195 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.23] - 2026-12-08
+
+### Added
+- «Cargar un animal desde un post» (2.59.18) has its own switch, **ENABLE_ANIMAL_IMPORT**, off by default
+  (Admin → Config: «Cargar animales desde un post»). Off: «Agregar animal» has no «¿Ya lo publicaste?» box, a
+  post shared from the phone goes straight to the person import with no «¿Qué hay en este post?» question, and
+  /api/ai/extract-animals answers 404. On in the e2e seed; a new test sees it off.
+
+## [2.59.22] - 2026-11-30
+
+### Tests
+- The in-app sign-in test looks for the sign-in message itself: on an iPhone inside Instagram the home's install card
+  (2.59.21) also names Instagram, so the old match found two texts. No change to the app.
+
+## [2.59.21] - 2026-11-30
+
+### Fixed — «Agregar animal» keeps what you typed if the phone closes the page
+- On Android, opening the camera or gallery from «+ Agregar Foto» can make the phone close the browser tab; on return
+  the page reloaded empty and the whole form had to be filled again (PostHog session 2026-11-24, a rescuer on a
+  low-end phone). Now what was typed and the photos already added come back, with «Recuperamos lo que habías
+  cargado.» and «Empezar de nuevo». Kept for 7 days on that device, per account (and per request when the form was
+  opened from one); gone once the animal is saved. Opening the form from the phone's share sheet never restores
+  over the shared post.
+- The photo being picked at the moment the phone closed the tab can't be kept — Android drops it with the tab.
+- While a post is being used («Cargar desde un post») nothing is kept: its link, photos and date can't come back
+  with a draft. Opening the form from the share sheet leaves an earlier draft untouched for next time.
+- A draft stays with the account that was signed in when the page opened, and drafts nobody came back to are deleted
+  after 7 days.
+
+### Fixed — sign-in error after pressing Back
+- Pressing Back right after signing in with Google can reopen Google's page, which then fails our one-time check and
+  showed «No pudimos iniciar tu sesión» although the person was still signed in. Now someone still signed in goes
+  straight back to where they were going, without seeing anything. Signed out, «Iniciar sesión con Google» there now
+  returns to that page instead of the home.
+- The blocked-adopter screen is unchanged (only the recoverable sign-in errors are affected, and only with a session
+  that the rest of the app also accepts). The return address must be a page of this site that isn't a sign-in page.
+
+### Changed — «Instalá la app» card, review of 2.59.20 (Jon 2026-11-14)
+- No card on computers, only on phones and tablets (decision A).
+- iPhone/iPad outside Safari (Instagram, Chrome…): «Abrí esta página en Safari para instalarla» and «Copiar enlace»
+  instead of Safari steps that can't be followed there. The Safari steps say where Share really is: iPhone
+  «abajo», iPad «arriba a la derecha».
+- Android: the browser's install offer is caught as soon as the page starts loading, so the card shows even when
+  the offer came before the home was on screen, or on another page of the visit. The floating install bar shares
+  the same offer and the card's 30-day «Ahora no», and never shows on the home.
+
+### Fixed — Mis adoptantes / Mis animales: nothing moves when arriving from inside the app either
+- The «hold last visit's height» fix now also applies when opening the list from the home or the menu, not only on a
+  full page load. The loading toolbar, header, hint and tabs are the real ones, so the hand-off to the list moves
+  nothing on a phone. One «Cargando» for screen readers; the pulse stops under reduced motion.
+
+## [2.59.20] - 2026-11-14
+
+### Changed — home «Instalá la app» card, option C (Jon 2026-11-12)
+- The install card at the bottom of the home is the compact card: phone icon, «Instalá la app», one line,
+  «Instalar» + «Ahora no», and a ✕. Signed in or out; hidden inside the installed app.
+- Android: «Instalar» opens the phone's install prompt. iPhone/iPad: it opens the «Agregar a inicio» steps in a
+  sheet from the bottom.
+- «Ahora no» and ✕ hide it on that device for 30 days.
+
+### Fixed — Mis adoptantes / Mis animales: one loading state, nothing moves when data lands
+- Both pages showed their placeholder, then a bare «Cargando…», then the content somewhere else. Now the header (and
+  on Mis animales the hint, tabs and search) appear at once and only the list shows placeholders the size of the
+  real rows. Switching tabs on Mis animales no longer blanks the page.
+- The «Posibles duplicados» section loads alongside the list and still holds last visit's height.
+
+## [2.59.19] - 2026-11-14
+
+### Added — «¿Qué formulario y contrato usás al compartir?» when groups change (Jon 2026-11-14; with `ENABLE_GROUP_BRANDING`)
+- Joining or creating a group that leaves you in two or more asks which form and contract your shared links use —
+  the same list as «Al compartir, usar:», your current choice pre-selected. Closing keeps what you had.
+- Leaving the group your links use asks again with the groups you still have.
+
+### Changed
+- A group change never switches anyone's shared links silently: when you're not on screen (removed by a member or
+  an admin, a group deleted) you keep what you had; leaving the group your links named sets them to «Los míos», so
+  rejoining it later never brings it back unasked. Audited (`kept_on_*` / `left_group`).
+
+## [2.59.18] - 2026-11-14
+
+### Added — «Cargar un animal desde un post» (Jon 2026-11-14)
+- «Agregar animal» opens with «¿Ya lo publicaste? Cargalo desde el post»: paste an Instagram or Facebook link (or
+  upload screenshots) and the form comes back filled in — name, species, age, sex, neutered, colour, a description
+  and the post's photos, all editable. Every «+ Agregar» for animals already leads here.
+- Age, sex and neutered status the post doesn't state are pointed out in amber («El post no dice… Si lo sabés,
+  completalo»), never guessed and never required: the animal saves and goes public with name, species and photo,
+  as today. Age counts from the post's date when the post shows it.
+- A post with several animals (a litter) shows one row each, with the same fields when opened; a photo can belong to
+  more than one animal; one button saves them all.
+- Already here: the same post loaded by your team («Ya cargaste este post · Ver a Rocco»), by another rescuer (who,
+  their public page, «Lo tengo yo: cargarlo igual»), or an animal of your team with the same name and species
+  («¿Es el mismo Rocco?» — «Sí» adds the post's photos and fills only its empty fields).
+- A post that can't be read keeps its link and leaves the form usable; a post about a person offers «Cargarlo como
+  persona».
+- Sharing a post to the app from the phone first asks «¿Qué hay en este post?» — an animal for adoption or a person.
+  A shared contact card still goes straight to the person import.
+
+### Fixed
+- The «en buenas manos» screen (an animal of another rescuer) no longer links to the public page of an animal its
+  rescuer took out of the catalogue.
+## [2.59.17] - 2026-11-14
+
+### Added — group branding (behind `ENABLE_GROUP_BRANDING`, off by default)
+- On «Grupos», each group card has «Personalizar»: logo, optional banner, a colour (8 accents) with a light or dark
+  look, and Instagram / Facebook / website links, with a live preview. Any member can edit; changes are audited.
+- The public form, the group and personal animal catalogues, a single animal's page and the contract page wear the
+  group's look. A catalogue link carries its group, so a form opened from it keeps that look when the person is a member.
+- «Al compartir, usar:» shows each group's logo and what it brings (form, contract, look). Someone in exactly one
+  group who never chose gets that group by default. Solo accounts get no branding.
+- Links are cleaned on save: full Facebook page links kept, Instagram post links and bare hosts refused, an
+  `http://` website saved as `https://`.
+
+### Changed
+- The public form waits for its settings (one short «Cargando…») before showing, so it never flashes the wrong look.
+- Migration 0110: organization branding columns; people who explicitly chose «Los míos» are now stored as such.
+  Before turning the flag on in production, re-run the 0110 backfill (see the design doc's «Release steps»).
+
+## [2.59.16] - 2026-11-14
+
+### Fixed — senior EM + UX/UI review of the general forms (Jon 2026-11-13)
+- «Enviar contrato» and a teammate's «Quitar» at the same moment: only one wins. If «Quitar» wins, no contract
+  goes out and no other applicant's link is cancelled.
+- Tapping a bell notice for a general form while already on «Mis adoptantes» opens it.
+- «Pendientes de revisar» reads the general forms in one light query, however many there are; the full detail
+  loads only when one is opened. A form that asked for another team's (or a deleted) animal no longer names it.
+- The home card never shows the same person twice (as a request and as a recent person).
+- The «Escribinos» chat bubble steps aside while a panel or dialog is open, so it never covers its buttons.
+- «Cambiar animal» → «Cargar otro animal» now moves the person to the new animal when it's saved
+  («Agregar y pasar a {nombre}»).
+- The «Cambiar animal» sheet says the person leaves the current animal («¿A qué animal pasás a Ana? Ana sale de
+  los candidatos de Luna…»).
+- «Mis adoptantes» no longer jumps when «Pendientes de revisar» opens: it holds the space it had last visit.
+- As the approved prototype: the request has «Ver candidatos de Luna →»; on the animal's side «Cambiar animal /
+  Quitar de Luna» are quiet links after the answers.
+
+## [2.59.15] - 2026-11-13
+
+### Fixed — open findings of the general-forms review (Jon 2026-11-13)
+- «Enviar contrato» for someone a teammate just took out with «Quitar» sends nothing and says
+  «{persona} ya no está entre los candidatos de {animal}: no se envió el contrato.»
+- «Quitar» never removes a person who, after a «misma persona» merge, had also applied to that animal directly;
+  the button isn't offered then.
+- If the «¿Es la misma persona?» pairs fail to load, the general forms (and a request's link) still show.
+- If «Cambiar animal» fails, the request re-reads, so it never shows an animal the person is no longer on.
+- «Mis adoptantes» and the home count the same general forms (forms with no profile don't count in either).
+- A bell or email link to a request that no longer exists says «Esta solicitud ya no existe» instead of closing silently.
+- New end-to-end tests: two pages of pairs keep the general forms first and complete; a contract after «Quitar».
+- Leftovers of the old «Sin animal elegido» card removed (code, unused text, comments).
+
+## [2.59.14] - 2026-11-13
+
+### Fixed
+- 2.59.13 didn't deploy: a mobile test still paged through the removed «Sin animal elegido» card. It now checks
+  the new behaviour at 390px — an old link lands on the request alone in «Mis adoptantes», and 25 general forms
+  all list without overflowing.
+
+## [2.59.13] - 2026-11-13
+
+### Changed — general forms are people, not an animal card (Jon 2026-11-13)
+- A form sent without choosing an animal («Formulario general») now lives in «Mis adoptantes»: first in
+  «Pendientes de revisar», all of them listed, never paginated. The section opens by itself when one waits.
+  A row — or the bell, the email and «Agregar y sumar» — opens that request alone, with no «Anterior / Siguiente».
+- «Sin animal elegido» is gone from «Mis animales»; its old links open the request in «Mis adoptantes».
+- «Proponer» is now «Sumar a un animal», gender-neutral about the person. It stays internal to the team, and it
+  can be undone — «Cambiar animal» / «Quitar de {animal}» — while nothing happened on the animal's side (no
+  contract link yet). If the animal was adopted since, the request reads «En los candidatos de Luna (ya adoptada)»
+  and «Quitar» still works.
+- Home card: general forms show among the requests waiting; the overflow row is «N más esperan tu respuesta».
+
+### Fixed — independent review of the above
+- «Quitar» can't leave a request stuck as «added» if the app fails halfway: both steps happen together or not at all.
+- «Quitar» / «Cambiar» only work on an animal the person's team can see.
+- «Mis adoptantes» reads only the open general forms, and a link reads only its own request (busy teams stay fast).
+- Portuguese: «{proposer} adicionou · formulário geral».
+
+## [2.59.12] - 2026-11-13
+
+### Fixed — independent pre-production review of «Evaluar solicitudes» (Jon 2026-11-13)
+- A signature on an animal's open contract link (no personal code — anyone who knows the animal can sign it)
+  no longer closes the other candidates: only the signer's own request becomes «adoptada». A prank or a
+  mistaken signature never loses the team's candidates.
+- «No avanzar» can't be taken over: a record someone else saved under the request's reserved id never counts
+  as the team's decision (the team's observation is saved under a fresh id), and the browser can't create a
+  record under such an id.
+- A person turned down for an animal can't open or sign a contract link for it, including one sent to the
+  profile their form created before a «Sí» linked the form to an existing profile. «No avanzar» retires the
+  links on both profiles, a link reads as expired from the second it was retired, and the person who signs is
+  recognised on either profile.
+
 ## [2.59.11] - 2026-11-13
 
 ### Fixed — independent review of 2.59.10 (engineering + UI audits, Jon 2026-11-13)

@@ -72,7 +72,8 @@ test.describe('In-app browser sign-in', () => {
         test('leads with the email code, Google still offered', async ({ page }) => {
             await openLoginModal(page);
             await expect(page.getByTestId('login-email-first')).toBeVisible({ timeout: 15000 });
-            await expect(page.getByText(/from Instagram|Desde Instagram/i)).toBeVisible();
+            // The sign-in message itself: since 2.59.21 the home's install card also names Instagram on an iPhone.
+            await expect(page.getByText(/signing in from Instagram|Desde Instagram, Google no deja/i)).toBeVisible();
             await expect(page.getByTestId('otp-email-input')).toBeVisible();
             await expect(page.getByRole('button', { name: /continue with google|continuar con google/i })).toBeVisible();
             await expect(page.getByTestId('otp-reveal-btn')).toHaveCount(0);

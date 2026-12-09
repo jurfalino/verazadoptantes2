@@ -6,6 +6,8 @@ import { getDb, getUser } from './_db';
 import { logger } from '@/lib/logger';
 import { runAfterResponse } from '@/lib/background';
 import { appBaseUrl } from '@/lib/emailConfig';
+import { keepDocsSourceBeforeChange, keepDocsSourceAfterChange, type DocsBefore } from '@/lib/docsSourceKeep';
+import { effectiveDocsSource, shouldAskDocsSource } from '@/domain/adoptionDocs';
 
 /**
  * Case-insensitive name-collision check. Returns true when *another* org
@@ -59,9 +61,20 @@ export interface OrgMember {
     displayName?: string;
 }
 
+// ── «Al cambiar de grupos» (spec 2026-11-13-group-branding-design.md) ──
+
+// The keep logic lives in src/lib/docsSourceKeep.ts (shared with the admin routes).
+
+/** Whether to ask after the membership was written: the groups she ends in. */
+function askAfterJoin(before: DocsBefore | null, kind: 'join' | 'create', orgId: string): boolean {
+    if (!before) return false;
+    const orgCountAfter = new Set([...before.memberOrgIds, orgId]).size;
+    return shouldAskDocsSource({ kind, orgCountAfter }, before.flags);
+}
+
 // ── Create ───────────────────────────────────────────────────────
 
-export async function createOrganization(name: string): Promise<{ success: boolean; id?: string; error?: string; errorId?: string }> {
+export async function createOrganization(name: string): Promise<{ success: boolean; id?: string; askDocsSource?: boolean; error?: string; errorId?: string }> {
     const trimmed = name.trim();
     if (!trimmed || trimmed.length > 100) {
         return { success: false, error: 'Name must be 1–100 characters' };
@@ -99,6 +112,8 @@ export async function createOrganization(name: string): Promise<{ success: boole
             slug,
         });
 
+        const docsBefore = await keepDocsSourceBeforeChange(db, { email: user, orgId, change: 'create', op: 'createOrganization', ctx: { user } });
+
         await db.insert(orgMembers).values({
             id: memberId,
             orgId,
@@ -106,7 +121,7 @@ export async function createOrganization(name: string): Promise<{ success: boole
             role: 'owner',
         });
 
-        return { success: true, id: orgId };
+        return { success: true, id: orgId, askDocsSource: askAfterJoin(docsBefore, 'create', orgId) };
     } catch (error) {
         const errorId = logger.error('createOrganization failed', error, { user, name: trimmed });
         return { success: false, error: 'Failed to create organization', errorId };
@@ -230,7 +245,7 @@ export async function updateOrganizationName(orgId: string, name: string): Promi
 
 // ── Leave / Delete ───────────────────────────────────────────────
 
-export async function leaveOrganization(orgId: string): Promise<{ success: boolean; deleted?: boolean; error?: string; errorId?: string }> {
+export async function leaveOrganization(orgId: string): Promise<{ success: boolean; deleted?: boolean; askDocsSource?: boolean; error?: string; errorId?: string }> {
     const user = await getUser();
     const db = await getDb();
     if (!db) return { success: false, error: 'Database unavailable' };
@@ -249,20 +264,35 @@ export async function leaveOrganization(orgId: string): Promise<{ success: boole
 
         if (!membership) return { success: false, error: 'Not a member of this organization' };
 
+        // «Al cambiar de grupos»: no silent switch (leaving the unused group of two
+        // keeps «Los míos»; after the delete, a stored group she left becomes
+        // «Los míos»), and leaving the group her links used (with a group left)
+        // asks which now — decided on her state before the change. Never fails the leave.
+        const keep = { email: user, orgId, change: 'leave' as const, op: 'leaveOrganization', ctx: { user } };
+        const before = await keepDocsSourceBeforeChange(db, keep);
+        const askDocsSource = !!before && shouldAskDocsSource({
+            kind: 'leave',
+            orgCountAfter: before.memberOrgIds.filter(id => id !== orgId).length,
+            leftOrgId: orgId,
+            effectiveBefore: effectiveDocsSource(before.raw, before.memberOrgIds, before.flags.brandingOn),
+        }, before.flags);
+
         if (members.length <= 1) {
             // Last member → delete org, invites, and membership
             await db.delete(orgInvites).where(eq(orgInvites.orgId, orgId));
             await db.delete(orgMembers).where(eq(orgMembers.orgId, orgId));
             await db.delete(organizations).where(eq(organizations.id, orgId));
-            return { success: true, deleted: true };
+            await keepDocsSourceAfterChange(db, before, keep);
+            return { success: true, deleted: true, askDocsSource };
         }
 
         // Remove only this member
         await db.delete(orgMembers).where(
             and(eq(orgMembers.orgId, orgId), eq(orgMembers.userEmail, user))
         );
+        await keepDocsSourceAfterChange(db, before, keep);
 
-        return { success: true, deleted: false };
+        return { success: true, deleted: false, askDocsSource };
     } catch (error) {
         const errorId = logger.error('leaveOrganization failed', error, { user, orgId });
         return { success: false, error: 'Failed to leave organization', errorId };
@@ -315,7 +345,14 @@ export async function removeOrganizationMember(orgId: string, memberId: string):
         if (!target) return { success: false, error: 'member_not_found' };
         if (target.userEmail.trim().toLowerCase() === user.trim().toLowerCase()) return { success: false, error: 'cannot_remove_self' };
 
+        // «Al cambiar de grupos»: she isn't on screen to be asked, so her links
+        // keep what they used (e.g. «Los míos» when she drops from two groups to
+        // one). Done for the REMOVED person; never fails the removal.
+        const keep = { email: target.userEmail, orgId, change: 'removal' as const, op: 'removeOrganizationMember', ctx: { user, memberId }, actorEmail: user };
+        const removedBefore = await keepDocsSourceBeforeChange(db, keep);
+
         await db.delete(orgMembers).where(and(eq(orgMembers.id, memberId), eq(orgMembers.orgId, orgId)));
+        await keepDocsSourceAfterChange(db, removedBefore, keep);
         // The removed person saw the invite link on /organizations: replace it, or
         // they could rejoin at once (and, as a member, remove whoever removed them).
         await rotateInviteLink(db, orgId, user);
@@ -473,7 +510,7 @@ async function isMemberOf(db: any, orgId: string, user: string): Promise<boolean
 
 // ── Join via Invite ──────────────────────────────────────────────
 
-export async function joinOrganization(inviteToken: string): Promise<{ success: boolean; orgName?: string; error?: string; errorId?: string }> {
+export async function joinOrganization(inviteToken: string): Promise<{ success: boolean; orgName?: string; askDocsSource?: boolean; error?: string; errorId?: string }> {
     const user = await getUser();
     const db = await getDb();
     if (!db) return { success: false, error: 'Database unavailable' };
@@ -501,6 +538,8 @@ export async function joinOrganization(inviteToken: string): Promise<{ success: 
             const org = await db.select({ name: organizations.name }).from(organizations).where(eq(organizations.id, invite.orgId)).get();
             return { success: true, orgName: org?.name || 'Organization' };
         }
+
+        const docsBefore = await keepDocsSourceBeforeChange(db, { email: user, orgId: invite.orgId, change: 'join', op: 'joinOrganization', ctx: { user } });
 
         // Join
         await db.insert(orgMembers).values({
@@ -530,7 +569,7 @@ export async function joinOrganization(inviteToken: string): Promise<{ success: 
             });
         }, { actorEmail: user, orgId: invite.orgId });
 
-        return { success: true, orgName: org?.name || 'Organization' };
+        return { success: true, orgName: org?.name || 'Organization', askDocsSource: askAfterJoin(docsBefore, 'join', invite.orgId) };
     } catch (error) {
         const errorId = logger.error('joinOrganization failed', error, { user, inviteToken });
         return { success: false, error: 'Failed to join organization', errorId };

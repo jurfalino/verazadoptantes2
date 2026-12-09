@@ -190,3 +190,12 @@ export function searchFromView(v: ListView): string {
 
 /** Applied = anything that narrows the list (filters or the search). The order isn't a filter. */
 export const appliedCount = (v: ListView): number => v.selected.size + (v.q.trim() ? 1 : 0);
+
+/**
+ * Whether a /my-adopters address narrows the list (a filter or a search) — read before the list loads, so the
+ * toolbar's loading block holds the height it had the last time the list was opened the same way (filtered
+ * adds «Quitar filtros» and the active chips). Exactly the params searchFromView writes for an applied view;
+ * the order (`orden`) is not a filter. The pre-paint script embeds this pattern's source.
+ */
+export const FILTERED_LIST_SEARCH = /[?&](?:filtro|calificacion|alerta|q)=[^&]/;
+export const isFilteredListSearch = (search: string): boolean => FILTERED_LIST_SEARCH.test(search);

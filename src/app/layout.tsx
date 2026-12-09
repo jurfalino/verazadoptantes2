@@ -17,6 +17,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import ClientErrorReporter from '@/components/ClientErrorReporter';
 import StaleDeployWatcher from '@/components/StaleDeployWatcher';
 import InstallPrompt from '@/components/InstallPrompt';
+import { INSTALL_PROMPT_CAPTURE_SCRIPT } from '@/lib/installPrompt';
 import SplashScreen from '@/components/SplashScreen';
 import AppleSplashLinks from '@/components/AppleSplashLinks';
 import Footer from '@/components/Footer';
@@ -147,6 +148,9 @@ export default async function RootLayout({
             `,
           }}
         />
+        {/* The browser's install offer fires once per page load, often before React hydrates — catch it here
+            and keep it for the home card / install bar (src/lib/installPrompt.ts; EM review I2). */}
+        <script dangerouslySetInnerHTML={{ __html: INSTALL_PROMPT_CAPTURE_SCRIPT }} />
         {/* PWA */}
         <link rel="manifest" href="/manifest.json" />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />

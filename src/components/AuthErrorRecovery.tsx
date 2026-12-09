@@ -20,7 +20,7 @@ import { handledAsStale } from '@/lib/errorMessage';
  * sign-in. We deliberately do NOT auto-retry — some mobile cookie failures are
  * systematic and would just loop; one explicit click is the robust behaviour.
  */
-export default function AuthErrorRecovery() {
+export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: string }) {
     const [loading, setLoading] = useState(false);
     const [errorId, setErrorId] = useState<string | null>(null);
 
@@ -30,7 +30,8 @@ export default function AuthErrorRecovery() {
         try {
             // In an Android in-app browser this reopens the page in Chrome
             // first; if that fails the copy below already says what to do.
-            const outcome = await startGoogleSignIn('/', 'AuthErrorRecovery');
+            // Back to where they were going (a same-site path, checked by the page).
+            const outcome = await startGoogleSignIn(returnTo, 'AuthErrorRecovery');
             if (outcome !== 'redirecting') setLoading(false);
         } catch (e) {
             if (!handledAsStale(e)) setErrorId(resolveErrorId(e, 'AuthErrorRecovery'));

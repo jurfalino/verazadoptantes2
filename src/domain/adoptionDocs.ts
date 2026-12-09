@@ -258,8 +258,123 @@ export function parseDocsSource(raw: string | null | undefined): DocsSource {
     return { type: 'self' };
 }
 
-export function serializeDocsSource(s: DocsSource): string | null {
-    return s.type === 'org' ? `org:${s.orgId}` : null;
+/** 'self' is stored explicitly: «Los míos» chosen on purpose is not the same as never having chosen (null). */
+export function serializeDocsSource(s: DocsSource): string {
+    return s.type === 'org' ? `org:${s.orgId}` : 'self';
+}
+
+/**
+ * The source actually in effect. Never chosen (null) + a sole group + the
+ * default on → that group; any stored choice (including 'self') wins. A stored
+ * org the user left is handled downstream (resolveDocsOwner falls back).
+ */
+export function effectiveDocsSource(raw: string | null | undefined, memberOrgIds: readonly string[], soleGroupDefault: boolean): DocsSource {
+    if (raw == null && soleGroupDefault && memberOrgIds.length === 1) return { type: 'org', orgId: memberOrgIds[0] };
+    return parseDocsSource(raw);
+}
+
+/**
+ * «Al cambiar de grupos» (Jon 2026-11-14; controller ruling R17): a change of
+ * groups never switches her links silently. Run BEFORE any membership change
+ * (join, create, leave, removal by someone else): for a never-chosen (NULL)
+ * source whose sole-group default would flip because of the change, store
+ * what was in effect explicitly — 'org:<the sole group>' on a join/create
+ * (closing the dialog keeps it), 'self' when leaving / being removed from the
+ * group she was NOT using leaves her in exactly one. Nothing when the choice
+ * in effect disappears with the change (her sole group left: nothing to keep),
+ * nor on her first group (the sole-group default is how a new member starts).
+ * Returns the value to store, or null.
+ */
+export function pinSourceBeforeMembershipChange(
+    raw: string | null | undefined, memberOrgIdsBefore: readonly string[], memberOrgIdsAfter: readonly string[], brandingOn: boolean,
+): string | null {
+    if (raw != null || !brandingOn || memberOrgIdsBefore.length === 0) return null;
+    const before = effectiveDocsSource(null, memberOrgIdsBefore, true);
+    const after = effectiveDocsSource(null, memberOrgIdsAfter, true);
+    const same = before.type === after.type && (before.type === 'self' || (after.type === 'org' && before.orgId === after.orgId));
+    if (same) return null;
+    if (before.type === 'org' && !memberOrgIdsAfter.includes(before.orgId)) return null;
+    return serializeDocsSource(before);
+}
+
+/**
+ * R18: an explicit 'org:X' whose group X goes away with this change (she
+ * leaves, is removed, or X is deleted) is rewritten to what is in effect
+ * after it — 'self' (resolveDocsOwner already reads a left group as her own).
+ * Otherwise a later rejoin of X would silently switch her links back to it.
+ * Independent of the branding flag: the stored choice wins either way.
+ */
+export function sourceAfterLosingStoredGroup(raw: string | null | undefined, memberOrgIdsBefore: readonly string[], memberOrgIdsAfter: readonly string[]): string | null {
+    const stored = storedGroup(raw);
+    if (!stored || !memberOrgIdsBefore.includes(stored) || memberOrgIdsAfter.includes(stored)) return null;
+    return serializeDocsSource({ type: 'self' });
+}
+
+/**
+ * A stored 'org:X' she already left before this change (stale — read as
+ * «Los míos» today) is made explicit as 'self' before she joins or creates a
+ * group: rejoining X must not bring it back silently, nor pre-select X in the
+ * question. Null when the stored group is one of her groups, or not a group.
+ */
+export function sourceBeforeJoinWithStaleGroup(raw: string | null | undefined, memberOrgIdsBefore: readonly string[]): string | null {
+    const stored = storedGroup(raw);
+    if (!stored || memberOrgIdsBefore.includes(stored)) return null;
+    return serializeDocsSource({ type: 'self' });
+}
+
+/** The group id of a well-formed stored 'org:<id>', else null. */
+function storedGroup(raw: string | null | undefined): string | null {
+    if (raw == null) return null;
+    const s = parseDocsSource(raw);
+    return s.type === 'org' && raw === serializeDocsSource(s) ? s.orgId : null;
+}
+
+/**
+ * A compare-and-set write of the stored source: only while it is still
+ * `expected` (null = never chosen). `reason`: 'kept' = a NULL default stored
+ * as it was (R17); 'left_group' = a stored group she is no longer in becomes
+ * «Los míos» (R18, stale).
+ */
+export type DocsSourceWrite = { expected: string | null; value: string; reason: 'kept' | 'left_group' };
+
+/** Before the membership row is written / deleted: the R17 pin, and (join/create) a stale stored group. */
+export function docsSourceWriteBeforeChange(
+    raw: string | null | undefined, memberOrgIdsBefore: readonly string[], memberOrgIdsAfter: readonly string[],
+    brandingOn: boolean, adding: boolean,
+): DocsSourceWrite | null {
+    const pinned = pinSourceBeforeMembershipChange(raw, memberOrgIdsBefore, memberOrgIdsAfter, brandingOn);
+    if (pinned) return { expected: null, value: pinned, reason: 'kept' };
+    const stale = adding ? sourceBeforeJoinWithStaleGroup(raw, memberOrgIdsBefore) : null;
+    if (stale) return { expected: raw as string, value: stale, reason: 'left_group' };
+    return null;
+}
+
+/** After a successful leave / removal / group delete: the stored group she just lost (R18). */
+export function docsSourceWriteAfterChange(
+    raw: string | null | undefined, memberOrgIdsBefore: readonly string[], memberOrgIdsAfter: readonly string[],
+): DocsSourceWrite | null {
+    const rewritten = sourceAfterLosingStoredGroup(raw, memberOrgIdsBefore, memberOrgIdsAfter);
+    return rewritten ? { expected: raw as string, value: rewritten, reason: 'left_group' } : null;
+}
+
+export type GroupChange =
+    | { kind: 'join' | 'create'; orgCountAfter: number }
+    /** `effectiveBefore`: the source in effect before leaving (effectiveDocsSource). */
+    | { kind: 'leave'; orgCountAfter: number; leftOrgId: string; effectiveBefore: DocsSource };
+
+/**
+ * Whether to ask «¿Qué formulario y contrato usás al compartir?» after a
+ * group change. Join/create: whenever she ends in ≥ 2 groups. Leave: only
+ * when she left the group her links used and still has ≥ 1. Never with
+ * either flag off (the setter refuses without custom docs; without branding
+ * there is no sole-group default to lose).
+ */
+export function shouldAskDocsSource(change: GroupChange, flags: { brandingOn: boolean; customDocsOn: boolean }): boolean {
+    if (!flags.brandingOn || !flags.customDocsOn) return false;
+    if (change.kind === 'leave') {
+        return change.orgCountAfter >= 1 && change.effectiveBefore.type === 'org' && change.effectiveBefore.orgId === change.leftOrgId;
+    }
+    return change.orgCountAfter >= 2;
 }
 
 export type DocsOwner = { ownerType: 'user' | 'org'; ownerId: string };

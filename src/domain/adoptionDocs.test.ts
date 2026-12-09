@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
     FORM_STEP_IDS, LOCKED_FORM_STEPS, TOGGLEABLE_FORM_STEPS, FORM_STEP_GROUPS,
-    sanitizeHiddenSteps, sanitizeShownSteps, parseDocsSource, serializeDocsSource,
+    sanitizeHiddenSteps, sanitizeShownSteps, parseDocsSource, serializeDocsSource, effectiveDocsSource, pinSourceBeforeMembershipChange, sourceAfterLosingStoredGroup, sourceBeforeJoinWithStaleGroup, docsSourceWriteBeforeChange, docsSourceWriteAfterChange, shouldAskDocsSource,
     resolveDocsOwner, normalizeRichDoc, normalizeSections, isStandardSections,
     canonicalSectionsJson, planContractSave, deriveSpecialNeeds, richDocSchema,
     contractSectionsSchema, isContractVersionOwnedBy, parseStoredHiddenSteps, isPhoneRequired, FORM_OPTION_TOKENS,
@@ -48,7 +48,8 @@ describe('docs source', () => {
         expect(parseDocsSource('org:abc')).toEqual({ type: 'org', orgId: 'abc' });
         expect(parseDocsSource('org:')).toEqual({ type: 'self' });
         expect(parseDocsSource('garbage')).toEqual({ type: 'self' });
-        expect(serializeDocsSource({ type: 'self' })).toBeNull();
+        expect(serializeDocsSource({ type: 'self' })).toBe('self'); // explicit «Los míos» ≠ never chosen (null)
+        expect(parseDocsSource(serializeDocsSource({ type: 'self' }))).toEqual({ type: 'self' });
         expect(serializeDocsSource({ type: 'org', orgId: 'abc' })).toBe('org:abc');
     });
     it('resolves to the org only while the user is a member', () => {
@@ -325,5 +326,138 @@ describe('open vs closed per question (release 3)', () => {
     it('a teammate switching a question to free text is described as such', () => {
         expect(settingChange('way:rental:open', true)).toBe('openWording');
         expect(settingChange('way:rental:open', false)).toBe('closedWording');
+    });
+});
+
+describe('effectiveDocsSource', () => {
+    it('never-chosen + exactly one group + default on → that group', () => {
+        expect(effectiveDocsSource(null, ['A'], true)).toEqual({ type: 'org', orgId: 'A' });
+        expect(effectiveDocsSource(undefined, ['A'], true)).toEqual({ type: 'org', orgId: 'A' });
+        expect(effectiveDocsSource(null, ['A'], false)).toEqual({ type: 'self' });
+        expect(effectiveDocsSource(null, ['A', 'B'], true)).toEqual({ type: 'self' });
+        expect(effectiveDocsSource(null, [], true)).toEqual({ type: 'self' });
+    });
+    it('an explicit choice always wins', () => {
+        expect(effectiveDocsSource('self', ['A'], true)).toEqual({ type: 'self' });
+        expect(effectiveDocsSource('org:B', ['A', 'B'], true)).toEqual({ type: 'org', orgId: 'B' });
+    });
+});
+
+describe('pinSourceBeforeMembershipChange («Al cambiar de grupos»: never switch silently)', () => {
+    const pin = pinSourceBeforeMembershipChange;
+    it('join / create 1 → 2: the sole group is kept', () => {
+        expect(pin(null, ['X'], ['X', 'Y'], true)).toBe('org:X');
+        expect(pin(undefined, ['X'], ['X', 'NEW'], true)).toBe('org:X');
+    });
+    it('leaving (or being removed from) the unused group 2 → 1: «Los míos» is kept', () => {
+        expect(pin(null, ['X', 'Y'], ['X'], true)).toBe('self');
+    });
+    it('leaving the used sole group 1 → 0: nothing to keep', () => {
+        expect(pin(null, ['X'], [], true)).toBeNull();
+    });
+    it('her first group 0 → 1: the default is how a new member starts', () => {
+        expect(pin(null, [], ['Y'], true)).toBeNull();
+    });
+    it('no switch → nothing: 2 → 3, 3 → 2, 0 → 0', () => {
+        expect(pin(null, ['X', 'Y'], ['X', 'Y', 'Z'], true)).toBeNull();
+        expect(pin(null, ['X', 'Y', 'Z'], ['X', 'Y'], true)).toBeNull();
+        expect(pin(null, [], [], true)).toBeNull();
+    });
+    it('an explicit source is never touched', () => {
+        for (const raw of ['self', 'org:X', 'org:Y']) {
+            expect(pin(raw, ['X'], ['X', 'Y'], true)).toBeNull();
+            expect(pin(raw, ['X', 'Y'], ['X'], true)).toBeNull();
+        }
+    });
+    it('branding off → no sole-group default → nothing', () => {
+        expect(pin(null, ['X'], ['X', 'Y'], false)).toBeNull();
+        expect(pin(null, ['X', 'Y'], ['X'], false)).toBeNull();
+    });
+    it('what it stores is what was in effect, and keeps it in effect after the change', () => {
+        const cases: Array<[string[], string[]]> = [[['X'], ['X', 'Y']], [['X', 'Y'], ['X']], [['X', 'Y'], ['Y']]];
+        for (const [before, after] of cases) {
+            const pinned = pin(null, before, after, true)!;
+            expect(parseDocsSource(pinned)).toEqual(effectiveDocsSource(null, before, true));
+            expect(effectiveDocsSource(pinned, after, true)).toEqual(effectiveDocsSource(null, before, true));
+        }
+    });
+});
+
+describe('sourceAfterLosingStoredGroup (R18: a left group never comes back silently)', () => {
+    it('leaving / removed from / deletion of the stored group → «Los míos»', () => {
+        expect(sourceAfterLosingStoredGroup('org:X', ['X', 'Y'], ['Y'])).toBe('self');
+        expect(sourceAfterLosingStoredGroup('org:X', ['X'], [])).toBe('self');
+    });
+    it('any other change leaves it alone', () => {
+        expect(sourceAfterLosingStoredGroup('org:X', ['X', 'Y'], ['X'])).toBeNull();      // left another group
+        expect(sourceAfterLosingStoredGroup('org:X', ['X'], ['X', 'Y'])).toBeNull();      // joined one
+        expect(sourceAfterLosingStoredGroup('org:X', ['Y'], [])).toBeNull();              // already stale: not this change
+        expect(sourceAfterLosingStoredGroup('self', ['X'], [])).toBeNull();
+        expect(sourceAfterLosingStoredGroup(null, ['X'], [])).toBeNull();
+    });
+});
+
+describe('sourceBeforeJoinWithStaleGroup (a group she already left never comes back on rejoin)', () => {
+    it('stored group not among her groups → «Los míos»', () => {
+        expect(sourceBeforeJoinWithStaleGroup('org:X', [])).toBe('self');
+        expect(sourceBeforeJoinWithStaleGroup('org:X', ['Y'])).toBe('self');
+    });
+    it('a current group, «Los míos» or never chosen → nothing', () => {
+        expect(sourceBeforeJoinWithStaleGroup('org:X', ['X'])).toBeNull();
+        expect(sourceBeforeJoinWithStaleGroup('self', [])).toBeNull();
+        expect(sourceBeforeJoinWithStaleGroup(null, ['X'])).toBeNull();
+    });
+});
+
+describe('docsSourceWriteBeforeChange / docsSourceWriteAfterChange', () => {
+    it('before: the NULL pin (kept), compare-and-set on NULL', () => {
+        expect(docsSourceWriteBeforeChange(null, ['X'], ['X', 'Y'], true, true)).toEqual({ expected: null, value: 'org:X', reason: 'kept' });
+        expect(docsSourceWriteBeforeChange(null, ['X', 'Y'], ['X'], true, false)).toEqual({ expected: null, value: 'self', reason: 'kept' });
+    });
+    it('before a join/create only: a stale stored group → «Los míos» (left_group), compare-and-set on it', () => {
+        expect(docsSourceWriteBeforeChange('org:X', [], ['X'], true, true)).toEqual({ expected: 'org:X', value: 'self', reason: 'left_group' });
+        expect(docsSourceWriteBeforeChange('org:X', ['Y'], ['Y', 'X'], false, true)).toEqual({ expected: 'org:X', value: 'self', reason: 'left_group' });
+        expect(docsSourceWriteBeforeChange('org:X', ['Y'], [], true, false)).toBeNull(); // a leave: not this function's job
+    });
+    it('before: the stored group she is about to lose is NOT rewritten yet (that happens after the delete)', () => {
+        expect(docsSourceWriteBeforeChange('org:X', ['X', 'Y'], ['Y'], true, false)).toBeNull();
+    });
+    it('after: the stored group she just lost → «Los míos» (left_group)', () => {
+        expect(docsSourceWriteAfterChange('org:X', ['X', 'Y'], ['Y'])).toEqual({ expected: 'org:X', value: 'self', reason: 'left_group' });
+        expect(docsSourceWriteAfterChange('org:X', ['X'], [])).toEqual({ expected: 'org:X', value: 'self', reason: 'left_group' });
+        expect(docsSourceWriteAfterChange('org:X', ['X', 'Y'], ['X'])).toBeNull();
+        expect(docsSourceWriteAfterChange(null, ['X', 'Y'], ['X'])).toBeNull();
+    });
+});
+
+describe('shouldAskDocsSource («Al cambiar de grupos»)', () => {
+    const on = { brandingOn: true, customDocsOn: true };
+    const groupA = { type: 'org' as const, orgId: 'A' };
+    it('join / create ending in ≥ 2 groups → ask', () => {
+        expect(shouldAskDocsSource({ kind: 'join', orgCountAfter: 2 }, on)).toBe(true);
+        expect(shouldAskDocsSource({ kind: 'create', orgCountAfter: 2 }, on)).toBe(true);
+        expect(shouldAskDocsSource({ kind: 'join', orgCountAfter: 5 }, on)).toBe(true);
+    });
+    it('join / create ending in 1 group → no ask', () => {
+        expect(shouldAskDocsSource({ kind: 'join', orgCountAfter: 1 }, on)).toBe(false);
+        expect(shouldAskDocsSource({ kind: 'create', orgCountAfter: 1 }, on)).toBe(false);
+    });
+    it('leaving the group her links used, with ≥ 1 left → ask', () => {
+        expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 1, leftOrgId: 'A', effectiveBefore: groupA }, on)).toBe(true);
+        expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 3, leftOrgId: 'A', effectiveBefore: groupA }, on)).toBe(true);
+    });
+    it('leaving the used group with no group left → no ask', () => {
+        expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 0, leftOrgId: 'A', effectiveBefore: groupA }, on)).toBe(false);
+    });
+    it('leaving another group → no ask', () => {
+        expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 1, leftOrgId: 'B', effectiveBefore: groupA }, on)).toBe(false);
+        expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 1, leftOrgId: 'B', effectiveBefore: { type: 'self' } }, on)).toBe(false);
+    });
+    it('either flag off → never ask', () => {
+        for (const flags of [{ brandingOn: false, customDocsOn: true }, { brandingOn: true, customDocsOn: false }, { brandingOn: false, customDocsOn: false }]) {
+            expect(shouldAskDocsSource({ kind: 'join', orgCountAfter: 2 }, flags)).toBe(false);
+            expect(shouldAskDocsSource({ kind: 'create', orgCountAfter: 3 }, flags)).toBe(false);
+            expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 1, leftOrgId: 'A', effectiveBefore: groupA }, flags)).toBe(false);
+        }
     });
 });

@@ -16,14 +16,25 @@ import { proposeNewAnimalHref } from '@/domain/applications';
 import { useLanguage } from '@/context/LanguageContext';
 import { useShowToast } from '@/components/ui/Toast';
 import { Modal } from '@/components/ui/Modal';
-import { getProposalAnimals, proposeAnimal } from '@/app/actions/applications';
+import { changeProposedAnimal, getProposalAnimals, proposeAnimal } from '@/app/actions/applications';
 import type { ProposalAnimal } from '@/app/actions/_applications';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
 import { handledAsStale } from '@/lib/errorMessage';
 import { firstName } from '@/lib/householdCopy';
 
+/**
+ * The sheet's title and note. «Cambiar animal» says the person LEAVES the animal they're on (UX review S4) —
+ * the first add's words would read as adding them to a second one.
+ */
+export function proposeSheetCopy(change: boolean, name: string, fromAnimal: string, t: (k: string) => string): { title: string; note: string } {
+    const fill = (key: string) => t(key).split('{name}').join(name).split('{animal}').join(fromAnimal);
+    return change
+        ? { title: fill('evaluation.propose_change_title'), note: fill('evaluation.propose_change_note') }
+        : { title: fill('evaluation.propose_title'), note: fill('evaluation.propose_note') };
+}
+
 /** The rows, then «Cargar otro animal»; with none, «Cargar un animal» (Jon 2026-11-13). */
-export function ProposalAnimalList({ animals, anyAnimals, busyId, onPick, personName, applicationId }: {
+export function ProposalAnimalList({ animals, anyAnimals, busyId, onPick, personName, applicationId, change = false }: {
     animals: readonly ProposalAnimal[];
     /** The team has animals that take applications, even if none fits this person. */
     anyAnimals: boolean;
@@ -34,6 +45,8 @@ export function ProposalAnimalList({ animals, anyAnimals, busyId, onPick, person
     personName: string;
     /** «Agregar animal» proposes the new animal to this application on save. */
     applicationId: string;
+    /** «Cambiar animal»: the new animal replaces the one they're on (the add page reads it from the request). */
+    change?: boolean;
 }) {
     const { t } = useLanguage();
     const href = proposeNewAnimalHref(applicationId);
@@ -85,7 +98,7 @@ export function ProposalAnimalList({ animals, anyAnimals, busyId, onPick, person
                     </span>
                     <span className="flex-1 min-w-0">
                         <span className="block text-sm font-semibold text-teal-700">{t('evaluation.propose_load_other')}</span>
-                        <span className="block text-xs text-stone-500">{t('evaluation.propose_load_other_desc').replace('{name}', personName)}</span>
+                        <span className="block text-xs text-stone-500">{t(change ? 'evaluation.propose_change_load_other_desc' : 'evaluation.propose_load_other_desc').replace('{name}', personName)}</span>
                     </span>
                 </Link>
             </li>
@@ -94,11 +107,12 @@ export function ProposalAnimalList({ animals, anyAnimals, busyId, onPick, person
 }
 
 /** What the sheet does with proposeAnimal's answer. */
-export function proposeOutcome(res: Awaited<ReturnType<typeof proposeAnimal>>): 'done' | 'already_candidate' | 'same_person' | 'failed' {
+export function proposeOutcome(res: Awaited<ReturnType<typeof proposeAnimal>>, opts: { change?: boolean } = {}): 'done' | 'already_candidate' | 'same_person' | 'failed' | 'failed_reread' {
     if (res.ok || res.error === 'already_decided') return 'done';
     if (res.error === 'already_candidate') return 'already_candidate';
     if (res.error === 'same_person_unanswered') return 'same_person';
-    return 'failed';
+    // «Cambiar animal» moves two rows: after a failure the panel re-reads what is really saved (review M5).
+    return opts.change ? 'failed_reread' : 'failed';
 }
 
 /**
@@ -115,8 +129,12 @@ export function proposeNewOutcome(res: Awaited<ReturnType<typeof proposeAnimal>>
 
 type Load = { state: 'loading' } | { state: 'ok'; animals: ProposalAnimal[]; anyAnimals: boolean } | { state: 'failed'; errorId: string | null };
 
-export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone, onSamePerson }: {
+export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone, onSamePerson, change = false, fromAnimal = '' }: {
     applicationId: string;
+    /** «Cambiar animal» (Jon 2026-11-13): `applicationId` is a general form already added to an animal; picking moves it. */
+    change?: boolean;
+    /** «Cambiar animal»: the animal it is in now (named when the move is refused). */
+    fromAnimal?: string;
     personName: string;
     onClose: () => void;
     /** «¿Es la misma persona?» still waits (a «No sé» withdrawn, or a new match, since the panel read): the panel closes the sheet and goes to the question. */
@@ -127,6 +145,7 @@ export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone,
     const { t } = useLanguage();
     const toast = useShowToast();
     const name = firstName(personName) || personName;
+    const copy = proposeSheetCopy(change, name, fromAnimal, t);
     const [load, setLoad] = useState<Load>({ state: 'loading' });
     const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -154,8 +173,14 @@ export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone,
         setBusyId(animal.id);
         const animalName = animal.name || t('homeModules.unnamed_animal');
         try {
-            const res = await proposeAnimal(applicationId, animal.id);
-            const next = proposeOutcome(res);
+            const res = change ? await changeProposedAnimal(applicationId, animal.id) : await proposeAnimal(applicationId, animal.id);
+            if (!res.ok && res.error === 'already_acted') {
+                // Something happened on the first animal's side meanwhile: it stays; the panel re-reads.
+                toast.info(t('evaluation.undo_refused').replace('{animal}', fromAnimal).replace('{name}', name));
+                onDone();
+                return;
+            }
+            const next = proposeOutcome(res, { change });
             if (next === 'done') { onDone(); return; }
             if (next === 'same_person') { onSamePerson(); return; }
             if (next === 'already_candidate') {
@@ -164,15 +189,20 @@ export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone,
                 return;
             }
             toast.error(t('errors.generic'), t('evaluation.propose_failed'), (!res.ok && res.errorId) || resolveErrorId(new Error(`proposeAnimal: ${res.ok ? 'unknown' : res.error}`), 'ProposeAnimalSheet'));
+            if (next === 'failed_reread') onDone();
         } catch (e) {
-            if (!handledAsStale(e)) toast.error(t('errors.generic'), t('evaluation.propose_failed'), resolveErrorId(e, 'ProposeAnimalSheet'));
+            if (handledAsStale(e)) return;
+            toast.error(t('errors.generic'), t('evaluation.propose_failed'), resolveErrorId(e, 'ProposeAnimalSheet'));
+            // A throw mid-«Cambiar» may have moved either row: re-read rather than show the old animal.
+            if (change) onDone();
         } finally {
             setBusyId(null);
         }
     };
 
     return (
-        <Modal title={t('evaluation.propose_title').replace('{name}', name)} onClose={onClose} busy={busyId !== null} testId="propose-sheet">
+        <Modal title={copy.title} onClose={onClose} busy={busyId !== null} testId="propose-sheet">
+            <p className="text-sm text-stone-600" data-testid="propose-note">{copy.note}</p>
             {load.state === 'loading' && <p className="text-sm text-stone-500" aria-busy="true">{t('common.loading')}</p>}
             {load.state === 'failed' && (
                 <p className="text-sm text-stone-600" data-testid="propose-failed">
@@ -180,7 +210,7 @@ export function ProposeAnimalSheet({ applicationId, personName, onClose, onDone,
                     {load.errorId && <span className="text-xs text-stone-500"> ({t('homeModules.error_code')}: {load.errorId})</span>}
                 </p>
             )}
-            {load.state === 'ok' && <ProposalAnimalList animals={load.animals} anyAnimals={load.anyAnimals} busyId={busyId} onPick={pick} personName={name} applicationId={applicationId} />}
+            {load.state === 'ok' && <ProposalAnimalList animals={load.animals} anyAnimals={load.anyAnimals} busyId={busyId} onPick={pick} personName={name} applicationId={applicationId} change={change} />}
         </Modal>
     );
 }

@@ -21,7 +21,7 @@ vi.mock('@/context/LanguageContext', () => ({ useLanguage: () => ({ t, locale: '
 vi.mock('@/context/TimezoneContext', () => ({ useDateFormat: () => ({ formatShortDate: () => '' }) }));
 vi.mock('@/components/ui/Toast', () => ({ useShowToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
 vi.mock('@/lib/clientErrorReporter', () => ({ resolveErrorId: vi.fn(() => 'err12345'), reportClientError: vi.fn() }));
-vi.mock('@/app/actions/applications', () => ({ declineApplication: vi.fn(), proposeAnimal: vi.fn(), getProposalAnimals: vi.fn(), getApplicationDuplicates: vi.fn(), getAdoptionOffer: vi.fn(), markOfferDone: vi.fn() }));
+vi.mock('@/app/actions/applications', () => ({ declineApplication: vi.fn(), proposeAnimal: vi.fn(), getProposalAnimals: vi.fn(), getApplicationDuplicates: vi.fn(), getAdoptionOffer: vi.fn(), markOfferDone: vi.fn(), withdrawProposal: vi.fn(), changeProposedAnimal: vi.fn() }));
 vi.mock('@/app/actions/formSubmission', () => ({ linkFormToExistingAdopter: vi.fn() }));
 vi.mock('@/app/actions/duplicates', () => ({ dismissDuplicateCandidate: vi.fn() }));
 vi.mock('@/app/actions', () => ({ getMatchContext: vi.fn(async () => ({ ok: false })) }));
@@ -38,8 +38,9 @@ vi.mock('@/components/ui/Modal', async (orig) => ({
 const { ApplicationAnswersSummary } = await import('./ApplicationAnswersSummary');
 const { DeclineApplicationDialog, DeclineForm, declineMissing, declineOutcome } = await import('./DeclineApplicationDialog');
 const { DuplicateCards } = await import('./ApplicationDuplicate');
-const { ProposalAnimalList, proposeOutcome, proposeNewOutcome } = await import('./ProposeAnimalSheet');
+const { ProposalAnimalList, proposeOutcome, proposeNewOutcome, proposeSheetCopy } = await import('./ProposeAnimalSheet');
 const { OfferSheetBody, offerLinks, offerMessage, offerAnimalOf } = await import('./AdoptionOfferSheet');
+const { WithdrawProposalDialog } = await import('./WithdrawProposalDialog');
 const { default: FormAnswersPanel } = await import('@/components/FormAnswersPanel');
 const { summarizeAnswers } = await import('@/domain/formAnswers');
 
@@ -168,6 +169,12 @@ describe('«Proponer un animal» outcome', () => {
         expect(proposeOutcome({ ok: false, error: 'same_person_unanswered' })).toBe('same_person');
         expect(proposeOutcome({ ok: false, error: 'failed', errorId: 'e1' })).toBe('failed');
     });
+
+    it('«Cambiar animal» failing (or throwing) re-reads the request, so it never shows an animal it is no longer on (review M5)', () => {
+        expect(proposeOutcome({ ok: false, error: 'failed', errorId: 'e1' }, { change: true })).toBe('failed_reread');
+        expect(proposeOutcome({ ok: false, error: 'already_candidate' }, { change: true })).toBe('already_candidate');
+        expect(proposeOutcome({ ok: true, applicationId: 'a' }, { change: true })).toBe('done');
+    });
 });
 
 describe('the possible duplicate inside the evaluation', () => {
@@ -231,6 +238,20 @@ describe('«Proponer un animal»', () => {
         expect(html.indexOf('propose-animal-mora')).toBeLessThan(html.indexOf('propose-load-animal'));
         expect(html).toContain('href="/my-animals/new?proponer=app-gen"');
     });
+
+    it('«Cambiar animal»: «Cargar otro animal» says the person MOVES there (UX review S3/S4)', () => {
+        const html = renderToStaticMarkup(<ProposalAnimalList animals={[animal('mora', 1)]} anyAnimals busyId={null} onPick={() => {}} personName="Ana" applicationId="app-gen" change />);
+        expect(text(html)).toContain(E.propose_change_load_other_desc.replace('{name}', 'Ana'));
+        expect(text(html)).not.toContain(E.propose_load_other_desc.replace('{name}', 'Ana'));
+    });
+
+    it('«Cambiar animal» sheet copy names the animal they leave (UX review S4)', () => {
+        expect(proposeSheetCopy(true, 'Ana', 'Luna', t)).toEqual({
+            title: '¿A qué animal pasás a Ana?',
+            note: 'Ana sale de los candidatos de Luna y entra en los del animal que elijas. Ana no se entera.',
+        });
+        expect(proposeSheetCopy(false, 'Ana', '', t).title).toBe('¿A qué animal sumás a Ana?');
+    });
 });
 
 describe('«Agregar y proponer»: what the page says after saving (audit 2026-11-13)', () => {
@@ -241,6 +262,15 @@ describe('«Agregar y proponer»: what the page says after saving (audit 2026-11
         expect(proposeNewOutcome({ ok: false, error: 'already_candidate' })).toBe('already_candidate');
         expect(proposeNewOutcome({ ok: false, error: 'not_found' })).toBe('failed');
         expect(proposeNewOutcome({ ok: false, error: 'failed', errorId: 'e1' })).toBe('failed');
+    });
+});
+
+describe('«Quitar de Luna» (Jon 2026-11-13)', () => {
+    it('asks first, gender-neutral: the person leaves Luna\'s candidates, back to «por evaluar», not told', () => {
+        const html = renderToStaticMarkup(<WithdrawProposalDialog generalApplicationId="app-gen" personName="Ana" animalName="Luna" onClose={() => {}} onDone={() => {}} />);
+        expect(text(html)).toContain(E.undo_confirm_title.replace('{name}', 'Ana').replace('{animal}', 'Luna'));
+        expect(text(html)).toContain(E.undo_confirm_body.split('{name}').join('Ana').replace('{animal}', 'Luna'));
+        expect(text(html)).toContain(E.undo_confirm_button.replace('{animal}', 'Luna'));
     });
 });
 
