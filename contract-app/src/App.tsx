@@ -28,11 +28,13 @@ function FormPreview() {
             postPreviewHeight(0)
             return
         }
-        const root = document.documentElement
-        const post = () => postPreviewHeight(root.scrollHeight)
+        // The body, not <html>: the document's scrollHeight is never less than the
+        // frame, so it would only ever grow as the editor resizes the frame to it.
+        const body = document.body
+        const post = () => postPreviewHeight(body.scrollHeight)
         post()
         const observer = new ResizeObserver(post)
-        observer.observe(root)
+        observer.observe(body)
         return () => observer.disconnect()
     }, [target])
     if (!query || !target) return null

@@ -19,7 +19,7 @@ import { PawIcon } from './components/Icons'
 import { applyBranding, parseBranding, type PublicBranding } from './lib/branding'
 import { BrandBar, BrandLinks, BrandLogo, brandLinkList } from './components/BrandHeader'
 import { httpsOnly } from './lib/brandLinks'
-import type { PreviewTarget } from './lib/formPreview'
+import { PREVIEW_SCREEN_HEIGHT, type PreviewTarget } from './lib/formPreview'
 
 // ══════════════════════════════════════════════
 // TYPES — JSON Schema
@@ -1176,10 +1176,13 @@ export default function PetShieldForm({ userId, animalId, groupHint, preview }: 
         )
     }
 
+    // A preview's root: inert, and one phone screen tall instead of the frame's 100vh.
+    const previewRoot = preview ? { inert: true, 'data-preview': '', style: { minHeight: PREVIEW_SCREEN_HEIGHT } } : {}
+
     // ── Waiting for the rescuer's config (≤ 3s): neutral, unbranded ──
     if (!configSettled) {
         return (
-            <div className="ps-form">
+            <div className="ps-form" {...previewRoot}>
                 <div className="ps-showcase-loading" aria-busy="true" data-testid="form-config-loading">{t('common.loading')}</div>
             </div>
         )
@@ -1699,7 +1702,7 @@ export default function PetShieldForm({ userId, animalId, groupHint, preview }: 
     }
 
     return (
-        <div className="ps-form" inert={preview ? true : undefined}>
+        <div className="ps-form" {...previewRoot}>
             {/* Progress */}
             <div className="ps-progress-track">
                 <div className="ps-progress-fill" style={{ width: `${progress}%` }} />

@@ -5,6 +5,13 @@
 import { FORM_STEP_IDS, formStepsToAsk } from './adoptionDocs'
 import { DEFAULT_OFF_FORM_STEPS, FOLLOW_UP_HOSTS, SPECIES_ONLY_STEPS, followUpHost, followUpVisible } from './formQuestions'
 
+/**
+ * One phone screen, in CSS px. A preview's screen is at least this tall instead
+ * of `100vh`, so its height never depends on the frame it sits in (the editor
+ * sizes the frame from it). The editor's placeholder uses the same number.
+ */
+export const PREVIEW_SCREEN_HEIGHT = 760
+
 export type PreviewTarget = { stepId: string; answers: Record<string, unknown>; species: 'cat' | 'dog' | null; stored: string[] }
 export type PreviewQuery = { row: string; stored: string[]; userId: string | null; groupHint: string | null }
 

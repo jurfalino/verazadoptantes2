@@ -10,6 +10,7 @@ if (!base) {
 }
 
 const HEIGHT = 'buenadoptante:form-preview-height'
+const SCREEN = 760 // PREVIEW_SCREEN_HEIGHT in src/lib/formPreview.ts
 
 const CASES = [
     { name: 'petExperience open → «¿Qué pasó con tu último animal?» as a text box', query: '?q=petExperience&cfg=way:petExperience:open',
@@ -77,12 +78,55 @@ for (const c of CASES) {
         else if (!heights.every(h => typeof h === 'number' && Number.isFinite(h) && h >= 0)) fail(`bad heights ${JSON.stringify(heights)}`)
         else if (c.nothing && !heights.includes(0)) fail(`expected height 0, got ${JSON.stringify(heights)}`)
         else if (!c.nothing && !heights.some(h => h > 0)) fail(`no height > 0, got ${JSON.stringify(heights)}`)
+        else if (!c.nothing && heights.at(-1) < SCREEN) fail(`last height ${heights.at(-1)} < one phone screen (${SCREEN})`)
         console.log(`${failures.some(f => f.startsWith(c.name)) ? 'FAIL' : 'ok  '} ${c.name}  heights=${JSON.stringify(heights)}`)
     } catch (e) {
         fail(e instanceof Error ? e.message : String(e))
         console.log(`FAIL ${c.name}`)
     } finally {
         await context.close()
+    }
+}
+
+// The height is the screen's, not the frame's: a frame taller than the content
+// must not make the reported height grow, or the editor would feed it back forever.
+async function lastHeight(query, height, grow = 0) {
+    const context = await browser.newContext({ viewport: { width: 390, height }, locale: 'es-AR' })
+    const page = await context.newPage()
+    await page.addInitScript((type) => {
+        window.__heights = []
+        window.addEventListener('message', e => { if (e.data && e.data.type === type) window.__heights.push(e.data.height) })
+    }, HEIGHT)
+    await page.goto(`${base}/form/preview${query}`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(300)
+    if (grow) {
+        // A screen taller than one phone screen: the ResizeObserver reports the growth.
+        await page.evaluate((px) => {
+            const d = document.createElement('div')
+            d.style.height = `${px}px`
+            document.querySelector('.ps-step-container').append(d)
+        }, grow)
+        await page.waitForTimeout(300)
+    }
+    const heights = await page.evaluate(() => window.__heights)
+    await context.close()
+    return heights.at(-1)
+}
+{
+    const name = 'height does not follow the frame (390×2000 vs 390×844)'
+    const query = '?q=petExperience&cfg=way:petExperience:open'
+    try {
+        const tall = await lastHeight(query, 2000)
+        const phone = await lastHeight(query, 844)
+        const before = failures.length
+        if (!(typeof tall === 'number' && tall < 2000 && tall >= SCREEN)) failures.push(`${name}: in a 2000px frame posted ${tall} (want ${SCREEN} ≤ h < 2000)`)
+        if (!(typeof phone === 'number' && Math.abs(tall - phone) <= 2)) failures.push(`${name}: 2000px frame posted ${tall}, 844px frame posted ${phone}`)
+        const grown = await lastHeight(query, 2000, 1200)
+        if (!(typeof grown === 'number' && grown > Math.max(SCREEN, 1200) && grown < 2000)) failures.push(`${name}: after 1200px more content in a 2000px frame posted ${grown} (want ${Math.max(SCREEN, 1200)} < h < 2000)`)
+        console.log(`${failures.length > before ? 'FAIL' : 'ok  '} ${name}  tall=${tall} phone=${phone} grown=${grown}`)
+    } catch (e) {
+        failures.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
+        console.log(`FAIL ${name}`)
     }
 }
 
