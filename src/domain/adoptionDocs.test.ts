@@ -5,7 +5,7 @@ import {
     resolveDocsOwner, normalizeRichDoc, normalizeSections, isStandardSections,
     canonicalSectionsJson, planContractSave, deriveSpecialNeeds, richDocSchema,
     contractSectionsSchema, isContractVersionOwnedBy, parseStoredHiddenSteps, isPhoneRequired, FORM_OPTION_TOKENS,
-    isQuestionOn, toggleQuestion, questionWay, setQuestionWay, settingKeyQuestion, settingChange, photosOn, photosRequired, isAskedOpen, answerStyle, setAnswerStyle, OPEN_CAPABLE_STEPS, FOLLOW_UP_HOSTS, DEFAULT_OFF_FORM_STEPS, type RichDoc,
+    isQuestionOn, toggleQuestion, questionWay, setQuestionWay, settingKeyQuestion, settingChange, photosOn, photosRequired, isAskedOpen, answerStyle, setAnswerStyle, OPEN_CAPABLE_STEPS, FOLLOW_UP_HOSTS, DEFAULT_OFF_FORM_STEPS, previewInfo, type RichDoc,
 } from './adoptionDocs';
 
 const doc = (...texts: string[]): RichDoc => ({ type: 'doc', content: texts.map(t => ({ type: 'paragraph', content: [{ text: t }] })) });
@@ -459,5 +459,29 @@ describe('shouldAskDocsSource («Al cambiar de grupos»)', () => {
             expect(shouldAskDocsSource({ kind: 'create', orgCountAfter: 3 }, flags)).toBe(false);
             expect(shouldAskDocsSource({ kind: 'leave', orgCountAfter: 1, leftOrgId: 'A', effectiveBefore: groupA }, flags)).toBe(false);
         }
+    });
+});
+
+describe('previewInfo', () => {
+    it('locked rows are always asked', () => {
+        expect(previewInfo('legal', [])).toEqual({ screen: true, notes: [{ kind: 'always' }] });
+    });
+    it('a follow-up whose host is off has no screen', () => {
+        expect(previewInfo('petsCare', ['existingPets'])).toEqual({ screen: false, notes: [{ kind: 'hostOff', host: 'existingPets' }] });
+        expect(previewInfo('sterilizeHow', ['willingToSterilize']).screen).toBe(false);
+    });
+    it('off rows and default-off rows', () => {
+        expect(previewInfo('social', [])).toEqual({ screen: true, notes: [{ kind: 'off' }] });
+        expect(previewInfo('social', ['on:social']).notes).toEqual([]);
+    });
+    it('follow-ups sit under their host', () => {
+        expect(previewInfo('carer', []).notes).toEqual([{ kind: 'under', row: 'carer' }]);
+        expect(previewInfo('carer', ['intent']).notes).toEqual([]);
+        expect(previewInfo('allergy', ['household']).notes).toEqual([{ kind: 'underHousehold', host: 'household' }]);
+        expect(previewInfo('allergy', ['children']).notes).toEqual([]);
+    });
+    it('species-only and animal-link notes accumulate', () => {
+        expect(previewInfo('dogWalks', []).notes).toEqual([{ kind: 'off' }, { kind: 'species', species: 'dog' }]);
+        expect(previewInfo('lifeStage', []).notes).toEqual([{ kind: 'animalLink' }]);
     });
 });
