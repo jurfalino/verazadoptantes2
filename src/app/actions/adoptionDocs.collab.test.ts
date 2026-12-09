@@ -72,6 +72,12 @@ describe('collaborative contract editing', () => {
         expect(d.revisions.sections).toEqual({ '2': 'std', '3': 'std', '4': 'std' });
     });
 
+    it("a group's editor gets the group's slug for the question preview", async () => {
+        expect((await loadAs(ANA)).orgSlug).toBeNull();
+        sqlite.prepare(`UPDATE organizations SET slug = 'patitas' WHERE id = 'org-1'`).run();
+        expect((await loadAs(ANA)).orgSlug).toBe('patitas');
+    });
+
     it('different sections: both saves land, nothing is lost, the second editor gets the first one\'s text', async () => {
         const ana = await loadAs(ANA);
         const beto = await loadAs(BETO);
@@ -231,6 +237,7 @@ describe('«Los míos» (self) — same rules, own docs', () => {
 
     it('saves a section and a question, and both come back on reload', async () => {
         const d = await loadSelf();
+        expect(d.orgSlug).toBeNull();
         const q = Object.keys(d.revisions.steps)[0];
         const c = await saveContractSections(SELF, { loaded: d.revisions.sections, changes: [{ key: '2', doc: doc('Mío'), expectedRev: 'std' }] });
         const f = await saveFormSteps(SELF, { loaded: d.revisions.steps, changes: [{ key: q, hidden: true, expected: 'shown' }] });

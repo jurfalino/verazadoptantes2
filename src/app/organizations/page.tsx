@@ -27,6 +27,11 @@ import GroupBrandingSection from '@/components/GroupBrandingSection';
 import DocsSourceDialog from '@/components/DocsSourceDialog';
 
 
+/** The create-group name field: its own line on a phone, sharing the row from sm up. */
+const CREATE_INPUT = 'min-w-0 basis-full sm:basis-0 flex-1 min-h-11 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none';
+/** «Crear Organización»: fills its line on a phone, sized to its text from sm up. */
+const CREATE_BUTTON = 'flex-1 sm:flex-none min-h-11 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors';
+
 export default function OrganizationsPage() {
     const { data: session, status } = useSession();
     const router = useRouter();
@@ -131,24 +136,29 @@ export default function OrganizationsPage() {
             {/* Team activity feed */}
             {hasOrgs && <OrgActivityFeed />}
 
-            {/* Create new org — full form (empty state) or collapsible (has orgs) */}
+            {/* Create new org — full form (empty state) or collapsible (has orgs). On a
+                phone the name gets its own line and the buttons wrap under it; from sm up,
+                one row. min-w-0: an input's default width pushed the row past the screen
+                at 320–375px. */}
             {!hasOrgs ? (
                 <div className="bg-white rounded-xl border border-stone-200 p-5 mb-6 shadow-sm">
                     <p className="text-sm text-stone-600 mb-3">{t('organizations.create_description')}</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <input
                             type="text"
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                             placeholder={t('organizations.name_placeholder')}
-                            className="flex-1 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                            className={CREATE_INPUT}
+                            data-testid="org-create-name"
                             maxLength={100}
                             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
                         />
                         <button
                             onClick={handleCreate}
                             disabled={creating || !newName.trim()}
-                            className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors"
+                            className={CREATE_BUTTON}
+                            data-testid="org-create-submit"
                         >
                             {creating ? '...' : t('organizations.create')}
                         </button>
@@ -159,6 +169,7 @@ export default function OrganizationsPage() {
                     {!showCreateForm ? (
                         <button
                             onClick={() => setShowCreateForm(true)}
+                            data-testid="org-create-open"
                             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border border-dashed transition-colors"
                             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
                         >
@@ -169,13 +180,14 @@ export default function OrganizationsPage() {
                             className="rounded-xl border p-4 shadow-sm"
                             style={{ background: 'var(--surface-card)', borderColor: 'var(--border-default)' }}
                         >
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <input
                                     type="text"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
                                     placeholder={t('organizations.name_placeholder')}
-                                    className="flex-1 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                                    className={CREATE_INPUT}
+                            data-testid="org-create-name"
                                     maxLength={100}
                                     autoFocus
                                     onKeyDown={(e) => {
@@ -186,16 +198,21 @@ export default function OrganizationsPage() {
                                 <button
                                     onClick={handleCreate}
                                     disabled={creating || !newName.trim()}
-                                    className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors"
+                                    className={CREATE_BUTTON}
+                            data-testid="org-create-submit"
                                 >
                                     {creating ? '...' : t('organizations.create')}
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => { setShowCreateForm(false); setNewName(''); }}
-                                    className="px-3 py-2 text-sm rounded-lg transition-colors"
+                                    aria-label={t('common.cancel')}
+                                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-stone-100"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
-                                    ✕
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M6 6l12 12M18 6L6 18" />
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -411,14 +428,14 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
     return (
         <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden" data-testid="org-card" data-org-id={org.id}>
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-stone-100">
+            <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-stone-100">
                 {editing ? (
-                    <div className="flex gap-2 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
                         <input
                             type="text"
                             value={editName}
                             onChange={(e) => setEditName(e.target.value)}
-                            className="flex-1 px-2 py-1 border border-stone-300 rounded text-sm focus:ring-2 focus:ring-teal-500 outline-none"
+                            className="min-w-0 basis-full sm:basis-0 flex-1 min-h-11 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 outline-none"
                             maxLength={100}
                             autoFocus
                             onKeyDown={(e) => {
@@ -426,22 +443,26 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                                 if (e.key === 'Escape') setEditing(false);
                             }}
                         />
-                        <button onClick={handleSaveName} className="text-sm text-teal-600 font-medium">
+                        <button onClick={handleSaveName} className="min-h-11 px-3 text-sm text-teal-600 font-medium">
                             {t('common.save')}
                         </button>
-                        <button onClick={() => setEditing(false)} className="text-sm text-stone-500">
+                        <button onClick={() => setEditing(false)} className="min-h-11 px-3 text-sm text-stone-500">
                             {t('common.cancel')}
                         </button>
                     </div>
                 ) : (
                     <>
-                        <h2 className="text-lg font-semibold text-stone-900">{org.name}</h2>
+                        <h2 className="min-w-0 break-words text-lg font-semibold text-stone-900">{org.name}</h2>
                         <button
+                            type="button"
                             onClick={() => setEditing(true)}
-                            className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-stone-400 hover:text-stone-600 hover:bg-stone-50 transition-colors"
                             title={t('organizations.edit_name')}
+                            aria-label={t('organizations.edit_name')}
                         >
-                            ✏️
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                            </svg>
                         </button>
                     </>
                 )}
@@ -456,9 +477,11 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                     {org.members.map((m) => {
                         const isMe = !!currentEmail && m.userEmail.trim().toLowerCase() === currentEmail.trim().toLowerCase();
                         return (
-                            <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
-                                <span className="text-stone-700 min-w-0 truncate">{m.displayName || emailHandle(m.userEmail)}</span>
-                                <span className="flex items-center gap-2 shrink-0">
+                            // The name keeps room for ~9rem; on a narrow phone the role and «Quitar del grupo»
+                            // wrap under it instead of cutting it to three letters («Mar…»).
+                            <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+                                <span className="text-stone-700 min-w-[9rem] flex-1 truncate">{m.displayName || emailHandle(m.userEmail)}</span>
+                                <span className="ml-auto flex items-center gap-2 shrink-0">
                                     <span className="text-xs text-stone-400 px-2 py-0.5 bg-stone-50 rounded-full">
                                         {m.role === 'owner' ? t('organizations.owner') : t('organizations.member')}
                                     </span>
@@ -469,7 +492,7 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                                             onClick={() => handleRemove(m)}
                                             disabled={removingId !== null}
                                             data-testid="org-remove-member"
-                                            className="text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-lg transition-colors disabled:opacity-50"
+                                            className="min-h-11 text-xs font-medium text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-2 py-1 rounded-lg transition-colors disabled:opacity-50"
                                         >
                                             {t('organizations.remove_member')}
                                         </button>
@@ -492,11 +515,11 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                             type="text"
                             readOnly
                             value={inviteUrl}
-                            className="flex-1 px-2 py-1.5 bg-white border border-teal-200 rounded text-xs text-stone-600 font-mono"
+                            className="min-w-0 flex-1 px-2 py-1.5 bg-white border border-teal-200 rounded text-xs text-stone-600 font-mono"
                         />
                         <button
                             onClick={handleCopy}
-                            className="px-3 py-1.5 bg-teal-600 text-white rounded text-xs font-medium hover:bg-teal-700 transition-colors"
+                            className="min-h-11 min-w-11 shrink-0 px-3 py-1.5 bg-teal-600 text-white rounded text-xs font-medium hover:bg-teal-700 transition-colors"
                         >
                             {copied ? '✓' : '📋'}
                         </button>
@@ -508,7 +531,7 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                             onClick={handleRegenerate}
                             disabled={regenerating}
                             data-testid="org-regenerate-invite"
-                            className="text-xs font-medium text-teal-700 hover:text-teal-800 underline underline-offset-2 disabled:opacity-50"
+                            className="min-h-11 text-xs font-medium text-teal-700 hover:text-teal-800 underline underline-offset-2 disabled:opacity-50"
                         >
                             {t('organizations.regenerate_invite')}
                         </button>
@@ -522,7 +545,7 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                 <div className="flex flex-wrap items-center gap-2">
                     <button
                         onClick={handleInvite}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 font-medium transition-colors"
+                        className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 text-sm text-teal-700 bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100 font-medium transition-colors"
                     >
                         📨 {t('organizations.invite')}
                     </button>
@@ -545,7 +568,7 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                 <button
                     onClick={handleLeave}
                     disabled={leaving}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 font-medium transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1.5 min-h-11 px-3 py-1.5 text-sm text-rose-600 bg-rose-50 border border-rose-200 rounded-lg hover:bg-rose-100 font-medium transition-colors disabled:opacity-50"
                 >
                     {isLastMember ? `🗑️ ${t('organizations.delete')}` : `👋 ${t('organizations.leave')}`}
                 </button>

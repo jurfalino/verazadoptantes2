@@ -164,6 +164,33 @@ export function isQuestionOn(rowId: string, hidden: readonly string[]): boolean 
     return DEFAULT_OFF.has(rowId) ? hidden.includes(`on:${rowId}`) : !hidden.includes(rowId);
 }
 
+export type PreviewNote =
+    | { kind: 'off' }
+    | { kind: 'hostOff'; host: 'existingPets' | 'willingToSterilize' }
+    | { kind: 'under'; row: 'carer' | 'petsCare' | 'sterilizeHow' }
+    | { kind: 'underHousehold'; host: 'children' | 'household' }
+    | { kind: 'species'; species: 'cat' | 'dog' }
+    | { kind: 'animalLink' };
+
+/** What the editor tells a rescuer next to a question's preview: whether it has its own screen and when it shows up. */
+export function previewInfo(row: string, hidden: readonly string[]): { screen: boolean; notes: PreviewNote[] } {
+    // A locked row says «Siempre se pregunta» itself: no note repeats it.
+    if (LOCKED.has(row)) return { screen: true, notes: [] };
+    if (row === 'petsCare' && hidden.includes('existingPets')) return { screen: false, notes: [{ kind: 'hostOff', host: 'existingPets' }] };
+    if (row === 'sterilizeHow' && hidden.includes('willingToSterilize')) return { screen: false, notes: [{ kind: 'hostOff', host: 'willingToSterilize' }] };
+    const notes: PreviewNote[] = [];
+    if (!isQuestionOn(row, hidden)) notes.push({ kind: 'off' });
+    if (row === 'carer' && isQuestionOn('intent', hidden)) notes.push({ kind: 'under', row: 'carer' });
+    else if (row === 'petsCare' || row === 'sterilizeHow') notes.push({ kind: 'under', row });
+    else if (row === 'allergy' && isQuestionOn('children', hidden)) {
+        notes.push({ kind: 'underHousehold', host: householdQuestion(hidden) === 'people' ? 'household' : 'children' });
+    }
+    const species = (SPECIES_ONLY_STEPS as Record<string, 'cat' | 'dog'>)[row];
+    if (species) notes.push({ kind: 'species', species });
+    if (row === 'species' || row === 'lifeStage' || row === 'specialNeeds') notes.push({ kind: 'animalLink' });
+    return { screen: true, notes };
+}
+
 /** The stored list after flipping a row's switch, in form order. */
 export function toggleQuestion(rowId: string, hidden: readonly string[]): string[] {
     const key = DEFAULT_OFF.has(rowId) ? `on:${rowId}` : rowId;

@@ -88,8 +88,11 @@ export async function reportClientError(input: ReportInput): Promise<string | un
  * Returns synchronously so it can be passed straight to `toast.error`, and
  * fires the report in the background under that same id — the same contract
  * ClientErrorReporter uses, so the id the user reads matches the Axiom row.
+ *
+ * `extra` is the operation's context (which record, which request…), logged
+ * on that row so the failure can be triaged without the user's screen.
  */
-export function resolveErrorId(error: unknown, source: string): string {
+export function resolveErrorId(error: unknown, source: string, extra?: Record<string, unknown>): string {
     // A tab older than the deployment answering it. Nothing is broken and there
     // is nothing to report — the page just needs to be fetched again. Reload
     // once (the guard in staleDeploy.ts makes that at most once per session) and
@@ -114,6 +117,7 @@ export function resolveErrorId(error: unknown, source: string): string {
         message: error instanceof Error ? error.message : String(error),
         stack: error instanceof Error ? error.stack : undefined,
         source,
+        extra,
     });
     return errorId;
 }

@@ -81,6 +81,19 @@ async function resolveOrgName(db: Db, orgId: string): Promise<string> {
     }
 }
 
+/** organizations.slug — the form app's group (`g`) for a preview — or null when unset. */
+async function resolveOrgSlug(db: Db, orgId: string): Promise<string | null> {
+    try {
+        const row = await db.select({ slug: organizations.slug }).from(organizations).where(eq(organizations.id, orgId)).get();
+        return row?.slug ?? null;
+    } catch (e) {
+        logger.warn('adoptionDocs.resolveOrgSlug: D1 fallback hit', {
+            orgId, error: e instanceof Error ? e.message : String(e),
+        });
+        return null;
+    }
+}
+
 async function summarizeSettingsRow(
     db: Db, row: Awaited<ReturnType<typeof getSettingsRow>>,
 ): Promise<DocsSummary> {
@@ -406,6 +419,8 @@ export async function getAdoptionDocs(owner: OwnerRef): Promise<{
     success: boolean;
     data?: {
         ownerName: string; hiddenSteps: string[]; sections: ContractSections;
+        /** The group's slug, for the form question preview; null for a rescuer's own settings. */
+        orgSlug: string | null;
         updatedAt: number | null; updatedByName: string | null;
         /** Per-item revisions the editor sends back with a save. */
         revisions: ItemRevisions;
@@ -429,9 +444,10 @@ export async function getAdoptionDocs(owner: OwnerRef): Promise<{
 
         // Each stored JSON column parsed on its own and guarded: a bad row
         // opens the editor with defaults for that part instead of failing.
-        const [current, ownerName] = await Promise.all([
+        const [current, ownerName, orgSlug] = await Promise.all([
             readCurrentDocs(db, docsOwner, { actorEmail, owner }),
             owner.type === 'org' ? resolveOrgName(db, owner.orgId) : Promise.resolve(''),
+            owner.type === 'org' ? resolveOrgSlug(db, owner.orgId) : Promise.resolve(null),
         ]);
         const updatedByName = current.settingsRow ? await resolveDisplayName(db, current.settingsRow.updatedBy) : null;
 
@@ -439,6 +455,7 @@ export async function getAdoptionDocs(owner: OwnerRef): Promise<{
             success: true,
             data: {
                 ownerName,
+                orgSlug,
                 hiddenSteps: current.hidden,
                 sections: current.sections,
                 updatedAt: current.settingsRow?.updatedAt ?? null,

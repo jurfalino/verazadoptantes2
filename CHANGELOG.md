@@ -2,6 +2,58 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.26] - 2026-12-09
+
+### Fixed
+- Form question preview (staging only, 2.59.25): a preview that opened below the bottom of the screen never showed
+  and ended in «No pudimos mostrar la vista previa» after 10s. The form app waited for an animation frame before
+  reporting its height, and Chrome runs none in an off-screen frame from another site. It now reports as soon as
+  the real screen is in place. The preview check gains a case for exactly that (it fails on 2.59.25).
+
+## [2.59.25] - 2026-12-09
+
+### Fixed (form question preview, after the EM + UX/UI review of 2.59.24)
+- Tapping an option no longer blanks the preview for a second or more (a black box on a dark-mode phone): the
+  previous screen stays in view until the new one is drawn, and the form app only says it is ready once its real
+  screen is on display — never while its own loading screen shows.
+- Changing how a question is asked scrolls its new screen into view when it would land below the fold (phones).
+- «Ver» sits in one column on every row: the always-asked rows (terms, name, email, phone, address) now have the
+  lock where the switch goes and «Siempre se pregunta» beside the name, like «solo perros». The terms row no longer
+  runs past its card at phone width. Their preview drops the note that repeated «Siempre se pregunta».
+- If the form app has no screen for a question the editor expects one for, the rescuer sees the error message with
+  an error code (logged) instead of an empty space. A new test fails if the editor's and the form app's rules on
+  which questions have a screen ever disagree.
+- `/form/preview` is kept out of search engines (`X-Robots-Tag: noindex`).
+
+### Fixed (small phones, 320–375px)
+- Grupos: the create form («Crear Organización») ran past the screen up to 375px wide — the name now has its own
+  line on a phone with the buttons under it, every control is 44px, and «✕» is an icon with a label. The invite
+  link row can no longer push its copy button out.
+- Notificaciones and Importar planilla scrolled sideways at 320–360px; they now fit.
+- Inicio: on phones under 360px the card icon gives its room to the title, which ran under «+ Agregar».
+- Formulario editor: the preview narrows to fit a 320px phone; «Compromiso de castración/esterilización» can break
+  after the slash instead of pushing its switch off the screen.
+- Guía: a long step title hyphenates instead of overflowing.
+- Grupos cards: member names keep their room (they were cut to «Mar…» at 320px) — the role and «Quitar del grupo»
+  move under the name when the row is too narrow; every button is 44px tall (the ✏️ was 18px, now a pencil icon
+  with a label; «Invitar», «Salir»/«Eliminar», copy and «regenerar» were 28–35px); the rename field fits a phone.
+- Formulario editor: «Siempre se pregunta» and «solo perros/gatos» go on their own line under the name on a phone
+  instead of a « · » left at the end of a wrapped line; unchanged from sm up.
+- New test: these screens never scroll sideways at 320 and 360px, in Spanish.
+
+## [2.59.24] - 2026-12-09
+
+### Added
+- Form editor (Configuración → «Formulario y contrato» → Formulario): every question has «Ver», which shows that
+  question's screen exactly as the applicant sees it, with the changes not saved yet, right under the question. One
+  preview at a time; changing how a question is asked (options or free text, the simple or recommended wording,
+  children or people list, photos, phone) opens it on its own. Switched-off questions can be previewed too, and a
+  short note says when the question appears («Solo se pregunta si el animal es un gato», «Aparece debajo de…»,
+  «No se pregunta porque … está desactivada»). es/en/pt.
+- Public form app: a new `/form/preview` page renders one screen of the real form from settings in the link. It
+  cannot move between screens, send an application or save a draft, reports its height to the editor, and only our
+  app's pages may show it in a frame. `/form` is unchanged. Check: `node contract-app/scripts/preview-smoke.mjs <host>`.
+
 ## [2.59.23] - 2026-12-08
 
 ### Added

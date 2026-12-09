@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react'
 import ContractPage from './ContractPage'
 import ErrorBoundary from './ErrorBoundary'
 import PetShieldForm from './PetShieldForm'
@@ -7,6 +8,52 @@ import AnimalDetail from './AnimalDetail'
 import HealthRecord from './HealthRecord'
 import HomePage from './HomePage'
 import { LocaleProvider, useT } from './i18n/LocaleContext'
+import { PREVIEW_HEIGHT_MESSAGE, parsePreviewQuery, previewTarget } from './lib/formPreview'
+
+const postPreviewHeight = (height: number) => window.parent.postMessage({ type: PREVIEW_HEIGHT_MESSAGE, height }, '*')
+
+// ── /form/preview?q=&cfg=&lang=&u=&g= ────────────────────────────────
+// One screen of the form, inert, from the editor's unsaved settings — embedded
+// by the form editor (spec 2026-12-09 form-question-preview). `cfg` is honoured
+// here only; /form keeps reading the rescuer's saved config. Tells the parent
+// its height (only a number); 0 when the question has no screen of its own.
+//
+// The first height goes out only once the real screen is drawn: the editor shows
+// the frame on that message, so posting while the form still waits for the
+// rescuer's look would show its loading screen (dark on a dark-mode phone).
+function FormPreview() {
+    const [{ query, target }] = useState(() => {
+        const query = parsePreviewQuery(window.location.search)
+        return { query, target: query ? previewTarget(query.row, query.stored) : null }
+    })
+    const [ready, setReady] = useState(false)
+    const onReady = useCallback(() => setReady(true), [])
+    useEffect(() => {
+        if (!target) {
+            postPreviewHeight(0)
+            return
+        }
+        if (!ready) return
+        // The body, not <html>: the document's scrollHeight is never less than the
+        // frame, so it would only ever grow as the editor resizes the frame to it.
+        const body = document.body
+        const post = () => postPreviewHeight(body.scrollHeight)
+        // Now, not on the next animation frame: Chrome runs no frames in a cross-origin
+        // iframe that is off screen (a preview opening below the fold on a phone), so a
+        // height waiting for one never came and the editor failed the preview after 10s.
+        // The screen is in the DOM already (this runs after PetShieldForm's ready effect).
+        post()
+        const observer = new ResizeObserver(post)
+        observer.observe(body)
+        return () => observer.disconnect()
+    }, [target, ready])
+    if (!query || !target) return null
+    return (
+        <ErrorBoundary>
+            <PetShieldForm userId={query.userId} groupHint={query.groupHint} preview={target} onPreviewReady={onReady} />
+        </ErrorBoundary>
+    )
+}
 
 // UUIDs are 36 chars: 8-4-4-4-12 hex with hyphens. Check before the named
 // routes so existing `/{animalId}` contract URLs keep working unchanged.
@@ -16,6 +63,8 @@ function AppRoutes() {
     const { t } = useT()
     const path = window.location.pathname.replace(/^\//, '').replace(/\/$/, '')
     const params = new URLSearchParams(window.location.search)
+
+    if (path === 'form/preview') return <FormPreview />
 
     // ── /form?u={userId}&animal={animalId?} ──────────────────────────
     // PetShield form. The optional `animal` URL param skips the three
