@@ -60,14 +60,63 @@ test.describe('form question preview («Ver»)', () => {
         await openEditor(page);
         const host = page.getByTestId('form-step-existingPets');
         await expect(host).toHaveAttribute('aria-checked', 'true');
-        await host.click();
-        await expect(host).toHaveAttribute('aria-checked', 'false');
 
+        // Host on: the follow-up has a screen, and the form app's address has loaded.
         await page.getByTestId('form-step-petsCare-preview-toggle').click();
         const preview = page.getByTestId('form-step-petsCare-preview');
+        await expect(preview.locator('iframe')).toHaveCount(1, { timeout: 15_000 });
+
+        await host.click();
+        await expect(host).toHaveAttribute('aria-checked', 'false');
+        // The main switch opens no preview of its own.
+        await expect(page.getByTestId('form-step-existingPets-preview')).toHaveCount(0);
+
+        // Host off: only the note — no frame, and no loading or failed preview either.
         await expect(preview).toBeVisible();
-        await expect(page.getByTestId('form-step-petsCare-preview-note')).toBeVisible();
+        await expect(page.getByTestId('form-step-petsCare-preview-note').locator('p')).toHaveCount(1);
         await expect(preview.locator('iframe')).toHaveCount(0);
+        await expect(preview.locator('[data-state]')).toHaveCount(0);
+        await expect(preview.getByRole('status')).toHaveCount(0);
+    });
+
+    test('an unknown form app address ends in a message with an error code, not a spinner', async ({ page }) => {
+        await page.route('**/api/contract-base', (route) => route.abort());
+        await openEditor(page);
+
+        const reported = page.waitForRequest((r) => r.url().endsWith('/api/log-client-error')
+            && r.method() === 'POST' && r.postDataJSON()?.source === 'QuestionPreview', { timeout: 20_000 });
+        await page.getByTestId('form-step-petExperience-preview-toggle').click();
+        const frame = page.getByTestId('form-step-petExperience-preview-frame');
+        await expect(frame).toHaveAttribute('data-state', 'loading');
+        await expect(frame.getByRole('status')).toBeVisible();
+        await expect(frame.locator('iframe')).toHaveCount(0);
+
+        const body = (await reported).postDataJSON();
+        expect(body.extra).toEqual({ row: 'petExperience', formOrigin: null });
+        await expect(frame).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
+        await expect(frame).toHaveAttribute('role', 'alert');
+        await expect(frame).toContainText(body.errorId);
+    });
+
+    test('the frame keeps its height while the next option loads', async ({ page }) => {
+        // A stand-in form app: reports a screen 1200px tall, a moment after it loads.
+        await page.route('**/form/preview?**', (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><body><script>
+                setTimeout(() => parent.postMessage({ type: 'buenadoptante:form-preview-height', height: 1200 }, '*'), 1500);
+            </script></body>`,
+        }));
+        await openEditor(page);
+        await page.getByTestId('form-step-petExperience-preview-toggle').click();
+        const frame = page.getByTestId('form-step-petExperience-preview-frame');
+        const look = () => frame.evaluate((el) => `${el.getAttribute('data-state')}:${getComputedStyle(el).height}`);
+        // 1200px at the 260/390 scale = 800px.
+        await expect.poll(look, { timeout: 15_000 }).toBe('shown:800px');
+
+        await page.getByTestId('way-petExperience-open').click();
+        // A new frame loads, at the last height — not collapsed to one phone screen.
+        await expect.poll(look, { intervals: [50] }).toBe('loading:800px');
+        await expect.poll(look).toBe('shown:800px');
     });
 
     test('nothing scrolls sideways and labels never sit under «Ver» at 390px', async ({ page }) => {

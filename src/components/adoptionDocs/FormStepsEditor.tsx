@@ -17,7 +17,6 @@ import {
     previewInfo, type PreviewNote,
 } from '@/domain/adoptionDocs';
 import { QuestionPreview } from './QuestionPreview';
-import { SHOWN_WIDTH, PLACEHOLDER_HEIGHT, scaledHeight } from './questionPreviewSize';
 
 const LOCKED = new Set<string>(LOCKED_FORM_STEPS);
 
@@ -184,7 +183,6 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     /** Under an open row: the title, the notes, then the applicant's screen. */
     const previewBlock = (id: string) => {
         const info = previewInfo(id, hidden);
-        const src = info.screen && previewSrc ? previewSrc(id) : null;
         return (
             <div className="mx-2 mb-3 mt-1 rounded-2xl bg-stone-100 p-4 space-y-3" data-testid={`form-step-${id}-preview`}>
                 <p className="text-xs font-semibold text-stone-700">{t('adoptionDocs.preview_title')}</p>
@@ -193,19 +191,14 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         {info.notes.map((note, i) => <p key={i} className="text-xs text-stone-500">{noteText(note)}</p>)}
                     </div>
                 )}
-                {info.screen && previewSrc && (src
-                    ? <QuestionPreview src={src} label={`${t('adoptionDocs.preview_title')}: ${label(id)}`} />
-                    : (
-                        // The form app's address isn't known yet: the frame's own loading look.
-                        <div
-                            role="status"
-                            aria-busy="true"
-                            className="mx-auto box-content flex items-center justify-center rounded-2xl border border-[var(--border-default)] bg-[var(--surface-card)] px-4 text-center text-[13px] text-stone-500"
-                            style={{ width: SHOWN_WIDTH, height: scaledHeight(PLACEHOLDER_HEIGHT) }}
-                        >
-                            {t('adoptionDocs.preview_loading')}
-                        </div>
-                    ))}
+                {info.screen && previewSrc && (
+                    <QuestionPreview
+                        src={previewSrc(id)}
+                        row={id}
+                        label={`${t('adoptionDocs.preview_title')}: ${label(id)}`}
+                        testId={`form-step-${id}-preview-frame`}
+                    />
+                )}
             </div>
         );
     };
