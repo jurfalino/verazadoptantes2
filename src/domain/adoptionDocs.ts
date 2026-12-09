@@ -179,7 +179,7 @@ export function previewInfo(row: string, hidden: readonly string[]): { screen: b
     if (row === 'sterilizeHow' && hidden.includes('willingToSterilize')) return { screen: false, notes: [{ kind: 'hostOff', host: 'willingToSterilize' }] };
     const notes: PreviewNote[] = [];
     if (!isQuestionOn(row, hidden)) notes.push({ kind: 'off' });
-    else if (row === 'carer' && isQuestionOn('intent', hidden)) notes.push({ kind: 'under', row: 'carer' });
+    if (row === 'carer' && isQuestionOn('intent', hidden)) notes.push({ kind: 'under', row: 'carer' });
     else if (row === 'petsCare' || row === 'sterilizeHow') notes.push({ kind: 'under', row });
     else if (row === 'allergy' && isQuestionOn('children', hidden)) {
         notes.push({ kind: 'underHousehold', host: householdQuestion(hidden) === 'people' ? 'household' : 'children' });
