@@ -9,3 +9,8 @@
 # Pages serves the SPA shell for the path itself.
 /salud/*
   X-Robots-Tag: noindex, nofollow
+
+# /form/preview is the form editor's live preview of one question (spec
+# 2026-12-09 form-question-preview): only the app's own sites may frame it.
+/form/preview
+  Content-Security-Policy: frame-ancestors https://buenadoptante.org https://www.buenadoptante.org https://staging.buenadoptante.org https://verazadoptantes2.pages.dev https://*.verazadoptantes2.pages.dev http://localhost:3000

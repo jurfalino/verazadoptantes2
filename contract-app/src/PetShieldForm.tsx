@@ -19,6 +19,7 @@ import { PawIcon } from './components/Icons'
 import { applyBranding, parseBranding, type PublicBranding } from './lib/branding'
 import { BrandBar, BrandLinks, BrandLogo, brandLinkList } from './components/BrandHeader'
 import { httpsOnly } from './lib/brandLinks'
+import type { PreviewTarget } from './lib/formPreview'
 
 // ══════════════════════════════════════════════
 // TYPES — JSON Schema
@@ -355,7 +356,9 @@ const API_URL = import.meta.env.VITE_API_URL || ''
 // COMPONENT
 // ══════════════════════════════════════════════
 
-export default function PetShieldForm({ userId, animalId, groupHint }: { userId: string | null; animalId?: string | null; groupHint?: string | null }) {
+// `preview` (/form/preview, spec 2026-12-09): one screen from the editor's unsaved
+// settings — inert, no draft, no navigation, nothing sent; only the group's look is fetched.
+export default function PetShieldForm({ userId, animalId, groupHint, preview }: { userId: string | null; animalId?: string | null; groupHint?: string | null; preview?: PreviewTarget }) {
     const { t } = useT()
 
     // Schema lives inside the component so option/title text can resolve through
@@ -695,10 +698,10 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     const [branding, setBranding] = useState<PublicBranding | null>(null)
     // Leaving the form never leaves its theme behind.
     useEffect(() => () => applyBranding(null), [])
-    const [hiddenSteps, setHiddenSteps] = useState<string[] | null>(null)
+    const [hiddenSteps, setHiddenSteps] = useState<string[] | null>(preview ? preview.stored : null)
     // The animal's species when the form is for one (its species question is
     // skipped): cat-only / dog-only questions follow it (spec 2026-10-14).
-    const [animalSpecies, setAnimalSpecies] = useState<string | null>(null)
+    const [animalSpecies, setAnimalSpecies] = useState<string | null>(preview ? preview.species : null)
     // The animal this link was opened for, named at the top of the first step (Jon 2026-11-13).
     // undefined = still reading (its place is held, so the title doesn't jump), null = none.
     const [formAnimal, setFormAnimal] = useState<FormAnimal | null | undefined>(animalId ? undefined : null)
@@ -718,10 +721,13 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
             .then(r => (r.ok ? r.json() : null))
             .then((data: { formConfig?: { hiddenSteps?: unknown } | null; animalSpecies?: unknown; animal?: unknown; branding?: unknown } | null) => {
                 if (stale) return
-                const hs = data?.formConfig?.hiddenSteps
-                if (Array.isArray(hs)) setHiddenSteps(hs.filter((x): x is string => typeof x === 'string'))
-                setAnimalSpecies(typeof data?.animalSpecies === 'string' ? data.animalSpecies : null)
-                setFormAnimal(animalId ? formAnimalFromConfig(data) : null)
+                // A preview shows the editor's unsaved settings: only the look comes from here.
+                if (!preview) {
+                    const hs = data?.formConfig?.hiddenSteps
+                    if (Array.isArray(hs)) setHiddenSteps(hs.filter((x): x is string => typeof x === 'string'))
+                    setAnimalSpecies(typeof data?.animalSpecies === 'string' ? data.animalSpecies : null)
+                    setFormAnimal(animalId ? formAnimalFromConfig(data) : null)
+                }
                 // Before the form is released, so its first paint is already branded.
                 const b = parseBranding(data?.branding)
                 applyBranding(b)
@@ -760,10 +766,13 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     const DRAFT_KEY = draftKey(userId, animalId)
 
     // ── State ──
-    const [step, setStep] = useState(0)
+    // A preview opens on its screen (the re-map effect below keeps it there by id).
+    const [step, setStep] = useState(() => (preview
+        ? stepsForAnswers(configSchema, preview.answers, { animalSpecies: preview.species }).findIndex(s => s.id === preview.stepId)
+        : 0))
     // The household card being edited, if any — Continue waits for it.
     const [householdEditing, setHouseholdEditing] = useState<DraftPerson | null>(null)
-    const [answers, setAnswers] = useState<Record<string, any>>({})
+    const [answers, setAnswers] = useState<Record<string, any>>(preview ? preview.answers : {})
     // Answer-dependent steps ("¿Para quién es?" only after "Es un regalo").
     const formCtx = { animalSpecies }
     const schema = stepsForAnswers(configSchema, answers, formCtx)
@@ -798,6 +807,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     // should happen once per draft key, not re-run on every hiddenSteps
     // update — the effect below re-maps `step` by id once config arrives.
     useEffect(() => {
+        if (preview) return
         try {
             const resolved = resolveDraft(localStorage.getItem(DRAFT_KEY), localStorage.getItem(LEGACY_DRAFT_KEY))
             if (!resolved) return
@@ -831,6 +841,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
 
     // ── Persist to localStorage ──
     const persist = useCallback((stepId: string, currentAnswers: Record<string, any>) => {
+        if (preview) return
         try {
             // No photos in drafts: localStorage would overflow and the whole draft be lost.
             localStorage.setItem(DRAFT_KEY, JSON.stringify({ answers: draftAnswers(currentAnswers), stepId }))
@@ -991,6 +1002,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     // ── Navigation ──
     /** If overrides is provided (e.g. from auto-advance), use it for validation and for building next answers so we don't rely on state having flushed yet. Ignore if caller passed a DOM event by mistake. */
     function goNext(overrides?: Record<string, any>) {
+        if (preview) return
         draftStepIdRef.current = undefined
         const isEvent = overrides && typeof overrides === 'object' && 'target' in overrides && (overrides as any).target?.nodeType !== undefined
         const safeOverrides = isEvent ? undefined : overrides
@@ -1018,6 +1030,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     }
 
     function goBack() {
+        if (preview) return
         draftStepIdRef.current = undefined
         if (step > 0) {
             setAnimationKey(k => k + 1)
@@ -1027,6 +1040,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
 
     // ── Submit ──
     async function handleSubmit(finalAnswers: Record<string, any>) {
+        if (preview) return
         if (!userId) {
             setToast({ message: t('form.err_invalid_link_user'), id: 'ERR-FORM-001' })
             return
@@ -1090,6 +1104,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
 
     // ── Geolocation handler ──
     function handleGeo(accept: boolean) {
+        if (preview) return
         setAnswer(currentStep!.id, accept ? 'yes' : 'no')
         if (accept) {
             navigator.geolocation.getCurrentPosition(
@@ -1108,7 +1123,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     // ── Camera handlers removed — using native capture="user" instead ──
 
     function handleFileSelect(file: File | null) {
-        if (!file) return
+        if (preview || !file) return
         // Shrunk and re-encoded as JPEG (src/lib/imageShrink.ts): the server only
         // keeps PNG / JPEG / WebP up to 5 MB, and phones hand over 10 MB photos and HEIC files.
         shrinkImage(file)
@@ -1144,8 +1159,8 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
         )
     }
 
-    // ── No userId ──
-    if (!userId) {
+    // ── No userId ── (a preview needs none: it shows the standard look)
+    if (!userId && !preview) {
         return (
             <div className="ps-form">
                 <div className="ps-step-container">
@@ -1684,7 +1699,7 @@ export default function PetShieldForm({ userId, animalId, groupHint }: { userId:
     }
 
     return (
-        <div className="ps-form">
+        <div className="ps-form" inert={preview ? true : undefined}>
             {/* Progress */}
             <div className="ps-progress-track">
                 <div className="ps-progress-fill" style={{ width: `${progress}%` }} />

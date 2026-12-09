@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import ContractPage from './ContractPage'
 import ErrorBoundary from './ErrorBoundary'
 import PetShieldForm from './PetShieldForm'
@@ -7,6 +8,40 @@ import AnimalDetail from './AnimalDetail'
 import HealthRecord from './HealthRecord'
 import HomePage from './HomePage'
 import { LocaleProvider, useT } from './i18n/LocaleContext'
+import { parsePreviewQuery, previewTarget } from './lib/formPreview'
+
+const PREVIEW_HEIGHT = 'buenadoptante:form-preview-height'
+const postPreviewHeight = (height: number) => window.parent.postMessage({ type: PREVIEW_HEIGHT, height }, '*')
+
+// ── /form/preview?q=&cfg=&lang=&u=&g= ────────────────────────────────
+// One screen of the form, inert, from the editor's unsaved settings — embedded
+// by the form editor (spec 2026-12-09 form-question-preview). `cfg` is honoured
+// here only; /form keeps reading the rescuer's saved config. Tells the parent
+// its height (only a number); 0 when the question has no screen of its own.
+function FormPreview() {
+    const [{ query, target }] = useState(() => {
+        const query = parsePreviewQuery(window.location.search)
+        return { query, target: query ? previewTarget(query.row, query.stored) : null }
+    })
+    useEffect(() => {
+        if (!target) {
+            postPreviewHeight(0)
+            return
+        }
+        const root = document.documentElement
+        const post = () => postPreviewHeight(root.scrollHeight)
+        post()
+        const observer = new ResizeObserver(post)
+        observer.observe(root)
+        return () => observer.disconnect()
+    }, [target])
+    if (!query || !target) return null
+    return (
+        <ErrorBoundary>
+            <PetShieldForm userId={query.userId} groupHint={query.groupHint} preview={target} />
+        </ErrorBoundary>
+    )
+}
 
 // UUIDs are 36 chars: 8-4-4-4-12 hex with hyphens. Check before the named
 // routes so existing `/{animalId}` contract URLs keep working unchanged.
@@ -16,6 +51,8 @@ function AppRoutes() {
     const { t } = useT()
     const path = window.location.pathname.replace(/^\//, '').replace(/\/$/, '')
     const params = new URLSearchParams(window.location.search)
+
+    if (path === 'form/preview') return <FormPreview />
 
     // ── /form?u={userId}&animal={animalId?} ──────────────────────────
     // PetShield form. The optional `animal` URL param skips the three
