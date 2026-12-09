@@ -12,7 +12,10 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useLanguage } from '@/context/LanguageContext';
+import { useSession } from 'next-auth/react';
+import { useLanguage, useLocale } from '@/context/LanguageContext';
+import { useContractBase } from '@/hooks/useContractBase';
+import { formPreviewUrl } from '@/lib/formPreviewUrl';
 import { useDateFormat } from '@/context/TimezoneContext';
 import { useShowToast } from '@/components/ui/Toast';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
@@ -28,7 +31,7 @@ import FormStepsEditor from '@/components/adoptionDocs/FormStepsEditor';
 import ContractSectionsEditor from '@/components/adoptionDocs/ContractSectionsEditor';
 
 type Tab = 'form' | 'contract';
-type Meta = { ownerName: string; updatedAt: number | null; updatedByName: string | null };
+type Meta = { ownerName: string; orgSlug: string | null; updatedAt: number | null; updatedByName: string | null };
 type Status = 'loading' | 'off' | 'forbidden' | 'error' | 'ready';
 
 const SOURCE = 'AdoptionDocsEditor';
@@ -64,6 +67,10 @@ function AdoptionDocsEditor() {
     const searchParams = useSearchParams();
     const orgId = searchParams.get('org');
     const owner: OwnerRef = useMemo(() => (orgId ? { type: 'org', orgId } : { type: 'self' }), [orgId]);
+    // The question preview: the form app's address, the editor's language, who is previewing.
+    const contractBase = useContractBase();
+    const locale = useLocale();
+    const { data: session } = useSession();
 
     const [status, setStatus] = useState<Status>('loading');
     const [meta, setMeta] = useState<Meta | null>(null);
@@ -125,7 +132,7 @@ function AdoptionDocsEditor() {
                 return;
             }
             const d = res.data;
-            setMeta({ ownerName: d.ownerName, updatedAt: d.updatedAt, updatedByName: d.updatedByName });
+            setMeta({ ownerName: d.ownerName, orgSlug: d.orgSlug, updatedAt: d.updatedAt, updatedByName: d.updatedByName });
             if (full) {
                 setHidden(d.hiddenSteps);
                 setSections(d.sections);
@@ -391,6 +398,9 @@ function AdoptionDocsEditor() {
     if (status === 'error' || !meta) return <Notice text={t('adoptionDocs.load_failed')} />;
 
     const name = owner.type === 'self' ? t('adoptionDocs.mine') : meta.ownerName;
+    const previewSrc = (row: string) => (contractBase
+        ? formPreviewUrl(contractBase, { row, hidden, lang: locale, userId: session?.user?.id ?? null, orgSlug: meta.orgSlug })
+        : null);
     const tabClass = (active: boolean) => `flex-1 min-h-11 px-4 rounded-lg text-sm font-semibold transition-colors ${active
         ? 'bg-stone-800 text-white shadow-sm'
         : 'text-stone-500 hover:text-stone-700 hover:bg-stone-100'}`;
@@ -425,6 +435,7 @@ function AdoptionDocsEditor() {
                         hidden={hidden} onChange={setHidden}
                         conflicts={stepConflicts} updatedBy={stepUpdatedBy} saving={saving}
                         onKeepMine={id => void keepMineStep(id)} onKeepTheirs={keepTheirsStep}
+                        previewSrc={previewSrc}
                     />
                     <div className="flex flex-wrap gap-2">
                         <button type="button" onClick={saveForm} disabled={saving} className={btnPrimary} data-testid="adoption-docs-save-form">

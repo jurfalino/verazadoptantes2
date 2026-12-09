@@ -4,13 +4,20 @@
  * «Formulario» tab: one switch per adoption-form question, grouped as the
  * form asks them. Terms consent and the identity steps are locked — they feed
  * the adopter record and duplicate detection (LOCKED_FORM_STEPS).
+ *
+ * «Ver» on every row opens, under it, the applicant's real screen for that
+ * question with the unsaved settings, plus when it shows up (previewInfo).
  */
 
+import { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import {
     FORM_STEP_GROUPS, FORM_STEP_IDS, LOCKED_FORM_STEPS, DERIVED_FORM_STEPS, VARIANT_FORM_STEPS, DEFAULT_OFF_FORM_STEPS, SPECIES_ONLY_STEPS,
     householdQuestion, isStepAsked, isPhoneRequired, photosOn, photosRequired, answerStyle, setAnswerStyle, OPEN_CAPABLE_STEPS, inFormOrder, isQuestionOn, toggleQuestion, questionWay, setQuestionWay, settingKeyQuestion, settingChange, type SettingChange,
+    previewInfo, type PreviewNote,
 } from '@/domain/adoptionDocs';
+import { QuestionPreview } from './QuestionPreview';
+import { SHOWN_WIDTH, PLACEHOLDER_HEIGHT, scaledHeight } from './questionPreviewSize';
 
 const LOCKED = new Set<string>(LOCKED_FORM_STEPS);
 
@@ -31,6 +38,18 @@ function LockIcon() {
         </svg>
     );
 }
+
+function EyeIcon() {
+    return (
+        <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+        </svg>
+    );
+}
+
+/** The «Ver» button's look (the text-button style of «Quedarme con la de…»). */
+const VER_CLASS = 'inline-flex items-center gap-1 min-h-11 px-2 text-xs font-semibold';
 
 /** The switch's track + thumb; the button around it carries role and state. */
 function SwitchTrack({ on }: { on: boolean }) {
@@ -75,10 +94,14 @@ type Props = {
     saving?: boolean;
     onKeepMine?: (id: string) => void;
     onKeepTheirs?: (id: string) => void;
+    /** The form app's preview URL for a row with these (unsaved) settings; null until the app's address is known. */
+    previewSrc?: (row: string) => string | null;
 };
 
-export default function FormStepsEditor({ hidden, onChange, conflicts = {}, updatedBy = {}, saving = false, onKeepMine, onKeepTheirs }: Props) {
+export default function FormStepsEditor({ hidden, onChange, conflicts = {}, updatedBy = {}, saving = false, onKeepMine, onKeepTheirs, previewSrc }: Props) {
     const { t } = useLanguage();
+    /** The row whose preview is open: one at a time. */
+    const [openRow, setOpenRow] = useState<string | null>(null);
     const name = (by: string) => by || t('adoptionDocs.someone');
     const hiddenSet = new Set(hidden);
     // 'household' is not a question of its own here: it is the "detailed"
@@ -109,6 +132,82 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
         const next = new Set(hiddenSet);
         if (people) next.add('household'); else next.delete('household');
         onChange(inFormOrder(next));
+        setOpenRow('children');
+    };
+
+    /** One note under a preview: when (or whether) the question shows up. */
+    const noteText = (note: PreviewNote): string => {
+        switch (note.kind) {
+            case 'always': return t('adoptionDocs.preview_note_always');
+            case 'off': return t('adoptionDocs.preview_note_off');
+            case 'hostOff': return t('adoptionDocs.preview_note_host_off').replace('{host}', label(note.host));
+            case 'under': return t(`adoptionDocs.preview_note_under_${note.row}`);
+            case 'underHousehold': return t(`adoptionDocs.preview_note_under_${note.host}`);
+            case 'species': return t(`adoptionDocs.preview_note_${note.species}`);
+            case 'animalLink': return t('adoptionDocs.preview_note_animal_link');
+        }
+    };
+
+    /** «Ver» / «Ocultar»: opens this row's preview under it. */
+    const verButton = (id: string) => {
+        const expanded = openRow === id;
+        const text = t(expanded ? 'adoptionDocs.preview_hide' : 'adoptionDocs.preview_show');
+        return (
+            <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={`${text}: ${label(id)}`}
+                onClick={() => setOpenRow(expanded ? null : id)}
+                className={`${VER_CLASS} text-teal-700 hover:underline rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600`}
+                data-testid={`form-step-${id}-preview-toggle`}
+            >
+                <EyeIcon />
+                {text}
+            </button>
+        );
+    };
+
+    /**
+     * Inside a switch row, the room «Ver» sits over: as wide as its wider word
+     * (both stacked in one grid cell), so a label never runs under it in any locale.
+     */
+    const verSpace = () => (
+        <span aria-hidden="true" className={`${VER_CLASS} invisible mr-2`}>
+            <EyeIcon />
+            <span className="grid">
+                <span className="col-start-1 row-start-1">{t('adoptionDocs.preview_show')}</span>
+                <span className="col-start-1 row-start-1">{t('adoptionDocs.preview_hide')}</span>
+            </span>
+        </span>
+    );
+
+    /** Under an open row: the title, the notes, then the applicant's screen. */
+    const previewBlock = (id: string) => {
+        const info = previewInfo(id, hidden);
+        const src = info.screen && previewSrc ? previewSrc(id) : null;
+        return (
+            <div className="mx-2 mb-3 mt-1 rounded-2xl bg-stone-100 p-4 space-y-3" data-testid={`form-step-${id}-preview`}>
+                <p className="text-xs font-semibold text-stone-700">{t('adoptionDocs.preview_title')}</p>
+                {info.notes.length > 0 && (
+                    <div className="space-y-1" data-testid={`form-step-${id}-preview-note`}>
+                        {info.notes.map((note, i) => <p key={i} className="text-xs text-stone-500">{noteText(note)}</p>)}
+                    </div>
+                )}
+                {info.screen && previewSrc && (src
+                    ? <QuestionPreview src={src} label={`${t('adoptionDocs.preview_title')}: ${label(id)}`} />
+                    : (
+                        // The form app's address isn't known yet: the frame's own loading look.
+                        <div
+                            role="status"
+                            aria-busy="true"
+                            className="mx-auto box-content flex items-center justify-center rounded-2xl border border-[var(--border-default)] bg-[var(--surface-card)] px-4 text-center text-[13px] text-stone-500"
+                            style={{ width: SHOWN_WIDTH, height: scaledHeight(PLACEHOLDER_HEIGHT) }}
+                        >
+                            {t('adoptionDocs.preview_loading')}
+                        </div>
+                    ))}
+            </div>
+        );
     };
 
     const phoneRequired = isPhoneRequired(hidden);
@@ -169,7 +268,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 type="button"
                 role="switch"
                 aria-checked={phoneRequired}
-                onClick={() => toggle('phone-optional')}
+                onClick={() => { toggle('phone-optional'); setOpenRow('identity-phone'); }}
                 className="w-full flex items-center justify-between gap-4 min-h-11 pl-8 pr-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors"
                 data-testid="form-step-phone-required"
             >
@@ -190,7 +289,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         type="button"
                         role="radio"
                         aria-checked={style === value}
-                        onClick={() => onChange(setAnswerStyle(id, value, hidden))}
+                        onClick={() => { onChange(setAnswerStyle(id, value, hidden)); setOpenRow(id); }}
                         data-testid={`style-${id}-${value}`}
                         className={`min-h-11 px-4 py-2 rounded-xl text-[13px] font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${style === value
                             ? 'bg-teal-600 text-white border-transparent'
@@ -204,7 +303,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     };
 
     /** A sub-switch under a question row: its own key, banners and indent (photos, release 2). */
-    const subSwitch = (key: string, on: boolean, labelKey: string, testId: string, indent: string) => (
+    const subSwitch = (key: string, on: boolean, labelKey: string, testId: string, indent: string, row: string) => (
         <>
             {conflicts[key] && conflictBanner(key, conflicts[key])}
             {updatedBy[key] !== undefined && !conflicts[key] && (
@@ -216,7 +315,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 type="button"
                 role="switch"
                 aria-checked={on}
-                onClick={() => toggle(key)}
+                onClick={() => { toggle(key); setOpenRow(row); }}
                 className={`w-full flex items-center justify-between gap-4 min-h-11 ${indent} pr-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors`}
                 data-testid={testId}
             >
@@ -229,8 +328,8 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     /** Under "Espacios protegidos": ask for photos, and whether they're required (release 2). */
     const photoSwitches = () => (
         <>
-            {subSwitch('on:photos', photosOn(hidden), 'adoptionDocs.photos_ask', 'form-step-photos', 'pl-8')}
-            {photosOn(hidden) && subSwitch('photos-required', photosRequired(hidden), 'adoptionDocs.photos_required', 'form-step-photos-required', 'pl-12')}
+            {subSwitch('on:photos', photosOn(hidden), 'adoptionDocs.photos_ask', 'form-step-photos', 'pl-8', 'isSafe')}
+            {photosOn(hidden) && subSwitch('photos-required', photosRequired(hidden), 'adoptionDocs.photos_required', 'form-step-photos-required', 'pl-12', 'isSafe')}
         </>
     );
 
@@ -245,7 +344,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         type="button"
                         role="radio"
                         aria-checked={way === value}
-                        onClick={() => onChange(setQuestionWay(id, value, hidden))}
+                        onClick={() => { onChange(setQuestionWay(id, value, hidden)); setOpenRow(id); }}
                         data-testid={`way-${id}-${value}`}
                         className={`min-h-11 px-4 py-2 rounded-xl text-[13px] font-bold border text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${way === value
                             ? 'bg-teal-600 text-white border-transparent'
@@ -263,9 +362,12 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
             const locked = (
                 <div className="flex items-center justify-between gap-4 min-h-11 px-4 py-2" data-testid={`form-step-${id}`}>
                     <span className="text-sm font-medium text-stone-700">{label(id)}</span>
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 shrink-0">
-                        <LockIcon />
-                        {t('adoptionDocs.always_asked')}
+                    <span className="flex items-center gap-2 shrink-0">
+                        {verButton(id)}
+                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500">
+                            <LockIcon />
+                            {t('adoptionDocs.always_asked')}
+                        </span>
                     </span>
                 </div>
             );
@@ -273,6 +375,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 <li key={id}>
                     {locked}
                     {id === 'identity-phone' && phoneRequirement()}
+                    {openRow === id && previewBlock(id)}
                 </li>
             );
         }
@@ -305,24 +408,33 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         {t('adoptionDocs.updated_by').replace('{name}', name(updatedBy.household))}
                     </p>
                 )}
-                <button
-                    type="button"
-                    role="switch"
-                    aria-checked={on}
-                    onClick={() => onChange(toggleQuestion(id, hidden))}
-                    className="w-full flex items-center justify-between gap-4 min-h-11 px-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors"
-                    data-testid={`form-step-${id}`}
-                >
-                    <span className={`text-sm font-medium ${on ? 'text-stone-900' : 'text-stone-500'}`}>
-                        {label(id)}
-                        {species && <span className="text-xs font-normal text-stone-500"> · {t(`adoptionDocs.only_${species}`)}</span>}
-                    </span>
-                    <SwitchTrack on={on} />
-                </button>
+                {/* «Ver» sits over the switch row (a button can't nest in one); the switch keeps the rest of the row. */}
+                <div className="relative">
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        onClick={() => onChange(toggleQuestion(id, hidden))}
+                        className="w-full flex items-center justify-between gap-4 min-h-11 px-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors"
+                        data-testid={`form-step-${id}`}
+                    >
+                        <span className={`text-sm font-medium ${on ? 'text-stone-900' : 'text-stone-500'}`}>
+                            {label(id)}
+                            {species && <span className="text-xs font-normal text-stone-500"> · {t(`adoptionDocs.only_${species}`)}</span>}
+                        </span>
+                        <span className="flex items-center shrink-0">
+                            {verSpace()}
+                            <SwitchTrack on={on} />
+                        </span>
+                    </button>
+                    {/* right-16 = the row's 16px padding + the 40px track + the space's 8px margin. */}
+                    <span className="absolute right-16 top-1/2 z-10 -translate-y-1/2">{verButton(id)}</span>
+                </div>
                 {id === 'children' && on && householdChoice()}
                 {id === 'isSafe' && on && photoSwitches()}
                 {threeWays && on && wayChoice(id as 'petExperience' | 'movingPlans')}
                 {openCapable && !threeWays && on && styleChoice(id)}
+                {openRow === id && previewBlock(id)}
             </li>
         );
     };
