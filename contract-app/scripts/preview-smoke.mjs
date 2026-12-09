@@ -44,8 +44,13 @@ for (const c of CASES) {
     // Unframed, window.parent === window: the page receives its own posts.
     await page.addInitScript((type) => {
         window.__heights = []
+        window.__whileLoading = 0
         window.addEventListener('message', e => {
-            if (e.data && e.data.type === type) window.__heights.push(e.data.height)
+            if (!e.data || e.data.type !== type) return
+            window.__heights.push(e.data.height)
+            // The editor reveals the frame on the first height: none may come while
+            // the form still shows its loading screen.
+            if (document.querySelector('[data-testid="form-config-loading"]')) window.__whileLoading++
         })
     }, HEIGHT)
     if (c.draft) {
@@ -88,6 +93,8 @@ for (const c of CASES) {
         if (JSON.stringify(stored) !== JSON.stringify(want)) fail(`localStorage is ${JSON.stringify(stored)}, want ${JSON.stringify(want)}`)
 
         const heights = await page.evaluate(() => window.__heights)
+        const whileLoading = await page.evaluate(() => window.__whileLoading)
+        if (whileLoading) fail(`${whileLoading} height(s) posted while the loading screen showed`)
         if (!heights.length) fail('no height message posted')
         else if (!heights.every(h => typeof h === 'number' && Number.isFinite(h) && h >= 0)) fail(`bad heights ${JSON.stringify(heights)}`)
         else if (c.nothing && !heights.includes(0)) fail(`expected height 0, got ${JSON.stringify(heights)}`)

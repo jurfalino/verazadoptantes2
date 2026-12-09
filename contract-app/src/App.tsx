@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import ContractPage from './ContractPage'
 import ErrorBoundary from './ErrorBoundary'
 import PetShieldForm from './PetShieldForm'
@@ -8,39 +8,46 @@ import AnimalDetail from './AnimalDetail'
 import HealthRecord from './HealthRecord'
 import HomePage from './HomePage'
 import { LocaleProvider, useT } from './i18n/LocaleContext'
-import { parsePreviewQuery, previewTarget } from './lib/formPreview'
+import { PREVIEW_HEIGHT_MESSAGE, parsePreviewQuery, previewTarget } from './lib/formPreview'
 
-const PREVIEW_HEIGHT = 'buenadoptante:form-preview-height'
-const postPreviewHeight = (height: number) => window.parent.postMessage({ type: PREVIEW_HEIGHT, height }, '*')
+const postPreviewHeight = (height: number) => window.parent.postMessage({ type: PREVIEW_HEIGHT_MESSAGE, height }, '*')
 
 // ── /form/preview?q=&cfg=&lang=&u=&g= ────────────────────────────────
 // One screen of the form, inert, from the editor's unsaved settings — embedded
 // by the form editor (spec 2026-12-09 form-question-preview). `cfg` is honoured
 // here only; /form keeps reading the rescuer's saved config. Tells the parent
 // its height (only a number); 0 when the question has no screen of its own.
+//
+// The first height goes out only once the real screen is drawn: the editor shows
+// the frame on that message, so posting while the form still waits for the
+// rescuer's look would show its loading screen (dark on a dark-mode phone).
 function FormPreview() {
     const [{ query, target }] = useState(() => {
         const query = parsePreviewQuery(window.location.search)
         return { query, target: query ? previewTarget(query.row, query.stored) : null }
     })
+    const [ready, setReady] = useState(false)
+    const onReady = useCallback(() => setReady(true), [])
     useEffect(() => {
         if (!target) {
             postPreviewHeight(0)
             return
         }
+        if (!ready) return
         // The body, not <html>: the document's scrollHeight is never less than the
         // frame, so it would only ever grow as the editor resizes the frame to it.
         const body = document.body
         const post = () => postPreviewHeight(body.scrollHeight)
-        post()
+        // After the screen's first paint, so the editor never reveals a blank frame.
+        const raf = requestAnimationFrame(post)
         const observer = new ResizeObserver(post)
         observer.observe(body)
-        return () => observer.disconnect()
-    }, [target])
+        return () => { cancelAnimationFrame(raf); observer.disconnect() }
+    }, [target, ready])
     if (!query || !target) return null
     return (
         <ErrorBoundary>
-            <PetShieldForm userId={query.userId} groupHint={query.groupHint} preview={target} />
+            <PetShieldForm userId={query.userId} groupHint={query.groupHint} preview={target} onPreviewReady={onReady} />
         </ErrorBoundary>
     )
 }

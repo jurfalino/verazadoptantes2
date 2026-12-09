@@ -358,7 +358,7 @@ const API_URL = import.meta.env.VITE_API_URL || ''
 
 // `preview` (/form/preview, spec 2026-12-09): one screen from the editor's unsaved
 // settings — inert, no draft, no navigation, nothing sent; only the group's look is fetched.
-export default function PetShieldForm({ userId, animalId, groupHint, preview }: { userId: string | null; animalId?: string | null; groupHint?: string | null; preview?: PreviewTarget }) {
+export default function PetShieldForm({ userId, animalId, groupHint, preview, onPreviewReady }: { userId: string | null; animalId?: string | null; groupHint?: string | null; preview?: PreviewTarget; onPreviewReady?: () => void }) {
     const { t } = useT()
 
     // Schema lives inside the component so option/title text can resolve through
@@ -774,6 +774,11 @@ export default function PetShieldForm({ userId, animalId, groupHint, preview }: 
         if (i === -1) console.warn('[PetShield] preview step not found', { stepId: preview.stepId })
         return i
     })
+    // A preview is ready once its real screen is drawn (or it has none) — never
+    // while it still waits behind the loading screen for the rescuer's look.
+    useEffect(() => {
+        if (preview && (configSettled || step === -1)) onPreviewReady?.()
+    }, [preview, configSettled, step, onPreviewReady])
     // The household card being edited, if any — Continue waits for it.
     const [householdEditing, setHouseholdEditing] = useState<DraftPerson | null>(null)
     const [answers, setAnswers] = useState<Record<string, any>>(preview ? preview.answers : {})

@@ -12,6 +12,9 @@ import { DEFAULT_OFF_FORM_STEPS, FOLLOW_UP_HOSTS, SPECIES_ONLY_STEPS, followUpHo
  */
 export const PREVIEW_SCREEN_HEIGHT = 760
 
+/** The message a preview posts to the editor with its height (the editor's PREVIEW_HEIGHT_MESSAGE). */
+export const PREVIEW_HEIGHT_MESSAGE = 'buenadoptante:form-preview-height'
+
 export type PreviewTarget = { stepId: string; answers: Record<string, unknown>; species: 'cat' | 'dog' | null; stored: string[] }
 export type PreviewQuery = { row: string; stored: string[]; userId: string | null; groupHint: string | null }
 
