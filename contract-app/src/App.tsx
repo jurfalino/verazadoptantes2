@@ -38,11 +38,14 @@ function FormPreview() {
         // frame, so it would only ever grow as the editor resizes the frame to it.
         const body = document.body
         const post = () => postPreviewHeight(body.scrollHeight)
-        // After the screen's first paint, so the editor never reveals a blank frame.
-        const raf = requestAnimationFrame(post)
+        // Now, not on the next animation frame: Chrome runs no frames in a cross-origin
+        // iframe that is off screen (a preview opening below the fold on a phone), so a
+        // height waiting for one never came and the editor failed the preview after 10s.
+        // The screen is in the DOM already (this runs after PetShieldForm's ready effect).
+        post()
         const observer = new ResizeObserver(post)
         observer.observe(body)
-        return () => { cancelAnimationFrame(raf); observer.disconnect() }
+        return () => observer.disconnect()
     }, [target, ready])
     if (!query || !target) return null
     return (

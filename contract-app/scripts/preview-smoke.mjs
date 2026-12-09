@@ -151,6 +151,34 @@ async function lastHeight(query, height, grow = 0) {
     }
 }
 
+// Framed by another origin and off screen — a preview opening below the fold on a
+// phone. Chrome runs no animation frames there: the height must still come.
+{
+    const name = 'framed off screen by another origin → a height still comes'
+    try {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-AR' })
+        const page = await context.newPage()
+        await page.setContent('<!doctype html><body style="height:9000px"></body>')
+        const heights = await page.evaluate(async (src) => {
+            const got = []
+            const f = document.createElement('iframe')
+            f.style.cssText = 'position:absolute;top:6000px;left:0;width:390px;height:760px;border:0;visibility:hidden'
+            addEventListener('message', (e) => { if (e.source === f.contentWindow && e.data && e.data.type === 'buenadoptante:form-preview-height') got.push(e.data.height) })
+            f.src = src
+            document.body.append(f)
+            await new Promise((r) => setTimeout(r, 6000))
+            return got
+        }, `${base}/form/preview?q=petExperience&cfg=`)
+        await context.close()
+        const ok = heights.some((h) => h >= SCREEN)
+        if (!ok) failures.push(`${name}: got ${JSON.stringify(heights)}`)
+        console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}  heights=${JSON.stringify(heights)}`)
+    } catch (e) {
+        failures.push(`${name}: ${e instanceof Error ? e.message : String(e)}`)
+        console.log(`FAIL ${name}`)
+    }
+}
+
 await browser.close()
 if (failures.length) {
     console.error(`\n${failures.length} failure(s):\n- ${failures.join('\n- ')}`)

@@ -2,6 +2,14 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.26] - 2026-12-09
+
+### Fixed
+- Form question preview (staging only, 2.59.25): a preview that opened below the bottom of the screen never showed
+  and ended in «No pudimos mostrar la vista previa» after 10s. The form app waited for an animation frame before
+  reporting its height, and Chrome runs none in an off-screen frame from another site. It now reports as soon as
+  the real screen is in place. The preview check gains a case for exactly that (it fails on 2.59.25).
+
 ## [2.59.25] - 2026-12-09
 
 ### Fixed (form question preview, after the EM + UX/UI review of 2.59.24)
