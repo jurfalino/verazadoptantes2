@@ -65,8 +65,16 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
     }, []);
 
     const onState = useCallback((frameSrc: string, s: FrameState) => {
-        setStates(prev => ({ ...prev, [frameSrc]: s }));
-        if (s.kind === 'shown') setDrawn({ src: frameSrc, height: s.height });
+        if (s.kind === 'shown') {
+            // Only the screen that drew is remembered: an earlier setting the rescuer
+            // goes back to (A→B→A) loads afresh behind this one — remembered as shown,
+            // its new frame would appear before drawing (a blank box) — and one that
+            // failed earlier gets another try.
+            setStates({ [frameSrc]: s });
+            setDrawn({ src: frameSrc, height: s.height });
+        } else {
+            setStates(prev => ({ ...prev, [frameSrc]: s }));
+        }
     }, []);
 
     const state = states[key] ?? { kind: 'loading' };

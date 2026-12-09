@@ -2,6 +2,16 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.29] - 2026-12-12
+
+### Fixed (from the pre-release review of 2.59.25–26)
+- Form question preview: going back to a setting already seen (e.g. «Opciones» → «Texto libre» → «Opciones»)
+  blanked the preview again for a second or more — that setting was remembered as already drawn, so its new frame
+  showed before drawing. Now only the screen that drew is remembered: the earlier setting loads behind the current
+  screen like any other change, and one that failed earlier gets another try. The e2e covers A→B→A.
+- Form editor: the break allowed after «/» («castración/esterilización») is a `<wbr>`, so copied text carries no
+  hidden character.
+
 ## [2.59.28] - 2026-12-10
 
 Sign-in, after the EM + UX/UI review of 2.59.27 and Jon's copy calls.
