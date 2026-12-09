@@ -57,6 +57,7 @@ interface ConfigData {
         ENABLE_CUSTOM_ADOPTION_DOCS?: string;
         ENABLE_GROUP_BRANDING?: string;
         ENABLE_SHEET_IMPORT?: string;
+        ENABLE_ANIMAL_IMPORT?: string;
         ENABLE_ORIGIN_LABELS?: string;
         ENABLE_INTERVIEW_GUIDE?: string;
         ENABLE_PUBLIC_API?: string;
@@ -106,6 +107,7 @@ const FEATURE_FLAGS = [
     { key: 'ENABLE_CUSTOM_ADOPTION_DOCS', labelKey: 'flag_label_custom_adoption_docs', descKey: 'flag_desc_custom_adoption_docs' },
     { key: 'ENABLE_GROUP_BRANDING', labelKey: 'flag_label_group_branding', descKey: 'flag_desc_group_branding' },
     { key: 'ENABLE_SHEET_IMPORT', labelKey: 'flag_label_sheet_import', descKey: 'flag_desc_sheet_import' },
+    { key: 'ENABLE_ANIMAL_IMPORT', labelKey: 'flag_label_animal_import', descKey: 'flag_desc_animal_import' },
     { key: 'ENABLE_ORIGIN_LABELS', labelKey: 'flag_label_origin_labels', descKey: 'flag_desc_origin_labels' },
     { key: 'ENABLE_INTERVIEW_GUIDE', labelKey: 'flag_label_interview_guide', descKey: 'flag_desc_interview_guide' },
     { key: 'ENABLE_PUBLIC_API', labelKey: 'flag_label_public_api', descKey: 'flag_desc_public_api' },
@@ -151,6 +153,7 @@ export default function AdminConfigPage() {
         ENABLE_CUSTOM_ADOPTION_DOCS: false,
         ENABLE_GROUP_BRANDING: false,
         ENABLE_SHEET_IMPORT: false,
+        ENABLE_ANIMAL_IMPORT: false,
         ENABLE_ORIGIN_LABELS: false,
         ENABLE_INTERVIEW_GUIDE: false,
         ENABLE_PUBLIC_API: false,
@@ -227,6 +230,7 @@ export default function AdminConfigPage() {
                         ENABLE_CUSTOM_ADOPTION_DOCS: data.config?.ENABLE_CUSTOM_ADOPTION_DOCS === 'true',
                         ENABLE_GROUP_BRANDING: data.config?.ENABLE_GROUP_BRANDING === 'true',
                         ENABLE_SHEET_IMPORT: data.config?.ENABLE_SHEET_IMPORT === 'true',
+                        ENABLE_ANIMAL_IMPORT: data.config?.ENABLE_ANIMAL_IMPORT === 'true',
                         ENABLE_ORIGIN_LABELS: data.config?.ENABLE_ORIGIN_LABELS === 'true',
                         ENABLE_INTERVIEW_GUIDE: data.config?.ENABLE_INTERVIEW_GUIDE === 'true',
                         ENABLE_PUBLIC_API: data.config?.ENABLE_PUBLIC_API === 'true',

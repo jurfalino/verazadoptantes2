@@ -522,6 +522,11 @@ INSERT OR REPLACE INTO duplicate_candidates (id, adopter1_id, adopter2_id, match
 INSERT OR REPLACE INTO app_config (key, value, updated_at, updated_by) VALUES
 ('ENABLE_GROUP_BRANDING', 'true', strftime('%s','now'), 'test-seed');
 
+-- «Cargar un animal desde un post» (ENABLE_ANIMAL_IMPORT, default off): on for
+-- e2e. tests/animal-import.authed.spec.ts stubs /api/config to see it off.
+INSERT OR REPLACE INTO app_config (key, value, updated_at, updated_by) VALUES
+('ENABLE_ANIMAL_IMPORT', 'true', strftime('%s','now'), 'test-seed');
+
 INSERT OR REPLACE INTO organizations (id, name, created_by, created_at, slug, logo_url, brand_theme, brand_accent, instagram_url, website_url) VALUES
 ('test-org-fixture-brand', 'Refugio Marca E2E', 'e2e-brand-solo@example.com', strftime('%s','now'), 'refugio-marca-e2e', 'https://example.com/logo.jpg', 'light', 'naranja', 'https://instagram.com/refugiomarcae2e', 'https://example.com');
 

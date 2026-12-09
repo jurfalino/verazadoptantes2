@@ -29,6 +29,7 @@ import { storePostPhotos, mergeIntoAnimal, birthDateFor } from '@/components/ani
 import { findAnimalImportMatches, type AnimalImportMatches } from '@/app/actions/animalImport';
 import { takeSharedImages } from '@/lib/shareTargetCache';
 import { useFormDraft } from '@/lib/formDraft';
+import { fetchAnimalImportFlag } from '@/lib/animalImportFlag';
 
 /** Compress image to max 1200px and JPEG 80% */
 function compressImage(file: File): Promise<string> {
@@ -160,6 +161,16 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
     const [samePostOk, setSamePostOk] = useState(false);
     const [nameMatchAnswered, setNameMatchAnswered] = useState(false);
     const [merging, setMerging] = useState(false);
+    // ENABLE_ANIMAL_IMPORT: the «¿Ya lo publicaste?» box. Hidden until the flag
+    // says otherwise, so it never flashes in; unreadable = hidden, reported.
+    const [postImportOn, setPostImportOn] = useState(false);
+    useEffect(() => {
+        let live = true;
+        fetchAnimalImportFlag()
+            .then(on => { if (live) setPostImportOn(on); })
+            .catch(e => { resolveErrorId(e, 'my-animals/new:animalImportFlag'); });
+        return () => { live = false; };
+    }, []);
     const [shareStart, setShareStart] = useState<{ url: string; text: string; images: Array<{ data: string; mimeType: string }> } | null>(null);
     const single = !!post && post.extraction.animals.length === 1;
     const litter = !!post && post.extraction.animals.length > 1;
@@ -490,7 +501,7 @@ function CreateAnimalForm({ proposeTo, share }: { proposeTo: string | null; shar
                     </p>
                 )}
                 {/* Not offered while proposing to a request: that flow is about one animal, chosen there. */}
-                {!proposeTo && (
+                {!proposeTo && postImportOn && (
                     <PostSourceBox
                         start={shareStart}
                         onRead={onPostRead}

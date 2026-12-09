@@ -8,22 +8,38 @@
  * shared link, text and photos; «Una persona» continues as today.
  *
  * Not asked for a shared contact card (always a person), nor when the person
- * import was chosen on purpose (`kind=person`, e.g. «Cargarlo como persona»).
+ * import was chosen on purpose (`kind=person`, e.g. «Cargarlo como persona»),
+ * nor while ENABLE_ANIMAL_IMPORT is off. Nothing renders until the flag is
+ * read: mounting the person import first would empty the shared photos.
+ * An unreadable flag counts as off (the share works as before) and is reported.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/context/LanguageContext';
 import { CloseIcon } from '@/components/ui/Glyph';
 import { zarazTrack } from '@/lib/zaraz';
 import { shouldAskShareKind } from '@/domain/shareKind';
+import { fetchAnimalImportFlag } from '@/lib/animalImportFlag';
+import { resolveErrorId } from '@/lib/clientErrorReporter';
 
 export default function ShareKindGate({ children }: { children: ReactNode }) {
     const sp = useSearchParams();
     const router = useRouter();
     const { t } = useLanguage();
     const [person, setPerson] = useState(false);
-    if (person || !shouldAskShareKind(sp)) return <>{children}</>;
+    const ask = shouldAskShareKind(sp);
+    const [enabled, setEnabled] = useState<boolean | null>(null);
+    useEffect(() => {
+        if (!ask) return;
+        let live = true;
+        fetchAnimalImportFlag()
+            .then(on => { if (live) setEnabled(on); })
+            .catch(e => { resolveErrorId(e, 'ShareKindGate.flag'); if (live) setEnabled(false); });
+        return () => { live = false; };
+    }, [ask]);
+    if (person || !ask || enabled === false) return <>{children}</>;
+    if (enabled === null) return null;
 
     const link = sp.get('shared_url') || sp.get('url') || '';
     const toAnimal = () => {

@@ -18,6 +18,7 @@ import { getDb } from '@/lib/db';
 import { appConfig } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { parseAnimalExtraction } from '@/domain/animalImport';
+import { getFeatureFlag } from '@/config/features';
 
 /** The AI sees more photos than in the person import: telling a litter apart needs them. */
 const MAX_AI_IMAGES = 10;
@@ -45,6 +46,8 @@ export async function POST(request: NextRequest) {
         const session = await auth();
         if (!session?.user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         userEmail = session.user.email || 'anonymous';
+        // Off = no AI spend, whatever an old tab or a script asks.
+        if (!(await getFeatureFlag('ENABLE_ANIMAL_IMPORT'))) return NextResponse.json({ error: 'disabled' }, { status: 404 });
 
         const body = await request.json() as {
             text?: string;

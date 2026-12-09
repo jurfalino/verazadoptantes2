@@ -420,6 +420,8 @@ export const en = {
         flag_desc_group_branding: 'Logo, cover, colours and social links of each group on the public form and catalogue',
         flag_label_sheet_import: 'Import spreadsheet in My Adopters',
         flag_desc_sheet_import: 'Shows the «Import spreadsheet» button in My Adopters, which opens the spreadsheet adopter import.',
+        flag_label_animal_import: "Load animals from a post",
+        flag_desc_animal_import: "«Already posted it?» on Add animal, and the «What's in this post?» question when sharing from the phone",
         flag_label_origin_labels: 'Origin of profiles and activities',
         flag_desc_origin_labels: 'Shows on the profile where the profile and each activity came from (import, form, contract, API · tool). My Adopters already shows each profile\'s origin.',
         flag_label_interview_guide: 'Phone interview guide',

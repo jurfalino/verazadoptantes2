@@ -421,6 +421,8 @@ export const es = {
         flag_desc_group_branding: 'Logo, portada, colores y redes de los grupos en el formulario y el catálogo públicos',
         flag_label_sheet_import: 'Importar planilla en Mis Adoptantes',
         flag_desc_sheet_import: 'Muestra el botón «Importar planilla» en Mis Adoptantes, que lleva a la carga de adoptantes desde una planilla.',
+        flag_label_animal_import: 'Cargar animales desde un post',
+        flag_desc_animal_import: '«¿Ya lo publicaste?» en Agregar animal y la pregunta «¿Qué hay en este post?» al compartir desde el celular',
         flag_label_origin_labels: 'Origen de perfiles y actividades',
         flag_desc_origin_labels: 'Muestra en el perfil de dónde vino el perfil y cada actividad (importación, formulario, contrato, API · herramienta). Mis Adoptantes ya muestra el origen de cada perfil.',
         flag_label_interview_guide: 'Guía de entrevista telefónica',

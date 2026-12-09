@@ -128,6 +128,12 @@ export const FEATURE_FLAGS = {
     // entry point; the page itself stays reachable by URL. Client-visible →
     // also in PUBLIC_FLAG_KEYS. Default off.
     ENABLE_SHEET_IMPORT: false,
+    // «Cargar un animal desde un post» (v2.59.23): the «¿Ya lo publicaste?»
+    // box on /my-animals/new, the «¿Qué hay en este post?» question when a
+    // post is shared from the phone, and /api/ai/extract-animals. Off = the
+    // form and the phone share behave as before 2.59.18. Client-visible →
+    // also in PUBLIC_FLAG_KEYS. Default off.
+    ENABLE_ANIMAL_IMPORT: false,
     // Where a profile / activity came from (import, form, contract, API · tool)
     // as a small tag on the profile (Mis Adoptantes already shows the profile's
     // origin, unflagged). Read server-side; listed public for parity →
@@ -261,6 +267,7 @@ export async function getAllFeatureFlags(): Promise<Record<FeatureFlag, boolean>
         ENABLE_CUSTOM_ADOPTION_DOCS: false,
         ENABLE_GROUP_BRANDING: false,
         ENABLE_SHEET_IMPORT: false,
+        ENABLE_ANIMAL_IMPORT: false,
         ENABLE_ORIGIN_LABELS: false,
         ENABLE_INTERVIEW_GUIDE: false,
         ENABLE_PUBLIC_API: false,

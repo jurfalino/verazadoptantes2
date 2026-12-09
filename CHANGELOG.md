@@ -2,6 +2,14 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.23] - 2026-12-08
+
+### Added
+- «Cargar un animal desde un post» (2.59.18) has its own switch, **ENABLE_ANIMAL_IMPORT**, off by default
+  (Admin → Config: «Cargar animales desde un post»). Off: «Agregar animal» has no «¿Ya lo publicaste?» box, a
+  post shared from the phone goes straight to the person import with no «¿Qué hay en este post?» question, and
+  /api/ai/extract-animals answers 404. On in the e2e seed; a new test sees it off.
+
 ## [2.59.22] - 2026-11-30
 
 ### Tests

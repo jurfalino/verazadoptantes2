@@ -119,4 +119,22 @@ test.describe('Animal import from a post', () => {
         // Read once: the link is not left in the address for a reload to read again.
         await expect.poll(() => new URL(page.url()).search).toBe('');
     });
+
+    test('switched off (ENABLE_ANIMAL_IMPORT): no post box, and a phone share goes straight to the person import', async ({ page }) => {
+        // On in the seed; seen off through /api/config, the only place the pages read it.
+        await page.route('**/api/config', async route => {
+            const res = await route.fetch();
+            const body = await res.json() as { config?: Record<string, unknown> };
+            await route.fulfill({ response: res, json: { ...body, config: { ...body.config, ENABLE_ANIMAL_IMPORT: 'false' } } });
+        });
+        await page.goto('/my-animals/new');
+        await expect(page.locator('#animalName')).toBeVisible({ timeout: 30000 });
+        await expect(page.locator('#post-source-url')).toHaveCount(0);
+
+        const link = 'https://www.instagram.com/p/FIXTUREFLAGOFF/';
+        await page.goto(`/import?shared=true&shared_url=${encodeURIComponent(link)}`);
+        // The person import itself (it starts reading the shared link straight away).
+        await expect(page.getByRole('heading', { level: 1, name: /Import|Importar/i })).toBeVisible({ timeout: 30000 });
+        await expect(page.getByTestId('share-kind')).toHaveCount(0);
+    });
 });

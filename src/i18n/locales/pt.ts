@@ -420,6 +420,8 @@ export const pt = {
         flag_desc_group_branding: 'Logo, capa, cores e redes dos grupos no formulário e no catálogo públicos',
         flag_label_sheet_import: 'Importar planilha em Meus Adotantes',
         flag_desc_sheet_import: 'Mostra o botão «Importar planilha» em Meus Adotantes, que abre a importação de adotantes a partir de uma planilha.',
+        flag_label_animal_import: 'Carregar animais de um post',
+        flag_desc_animal_import: '«Já publicou?» em Adicionar animal e a pergunta «O que tem neste post?» ao compartilhar pelo celular',
         flag_label_origin_labels: 'Origem de perfis e atividades',
         flag_desc_origin_labels: 'Mostra no perfil de onde vieram o perfil e cada atividade (importação, formulário, contrato, API · ferramenta). Meus Adotantes já mostra a origem de cada perfil.',
         flag_label_interview_guide: 'Guia de entrevista por telefone',
