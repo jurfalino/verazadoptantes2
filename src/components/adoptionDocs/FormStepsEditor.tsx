@@ -132,6 +132,17 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     const rowLabel = (id: string) => label(id).replace(/\//g, '/\u200B');
     /** Row labels shrink (and break a word that still doesn't fit) instead of pushing «Ver» and the switch out. */
     const LABEL_FIT = 'min-w-0 break-words';
+    /**
+     * A row's aside («Siempre se pregunta», «solo perros»): after « · » beside the name
+     * from sm up; its own line under the name on a phone, where the « · » was left
+     * dangling at the end of a wrapped line.
+     */
+    const rowNote = (text: string) => (
+        <>
+            <span className="hidden sm:inline text-xs font-normal text-stone-500"> · </span>
+            <span className="block sm:inline text-xs font-normal text-stone-500">{text}</span>
+        </>
+    );
     /** The stored key a row's switch writes: `on:<id>` for default-off questions. */
     const rowKey = (id: string) => ((DEFAULT_OFF_FORM_STEPS as readonly string[]).includes(id) ? `on:${id}` : id);
 
@@ -374,7 +385,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                     <div className="flex items-center justify-between gap-4 min-h-11 px-4 py-2" data-testid={`form-step-${id}`}>
                         <span className={`${LABEL_FIT} text-sm font-medium text-stone-700`}>
                             {rowLabel(id)}
-                            <span className="text-xs font-normal text-stone-500"> · {t('adoptionDocs.always_asked')}</span>
+                            {rowNote(t('adoptionDocs.always_asked'))}
                         </span>
                         <span className="flex items-center shrink-0">
                             {verSpace()}
@@ -433,7 +444,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                     >
                         <span className={`${LABEL_FIT} text-sm font-medium ${on ? 'text-stone-900' : 'text-stone-500'}`}>
                             {rowLabel(id)}
-                            {species && <span className="text-xs font-normal text-stone-500"> · {t(`adoptionDocs.only_${species}`)}</span>}
+                            {species && rowNote(t(`adoptionDocs.only_${species}`))}
                         </span>
                         <span className="flex items-center shrink-0">
                             {verSpace()}

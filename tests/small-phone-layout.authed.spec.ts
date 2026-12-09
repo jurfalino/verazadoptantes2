@@ -61,6 +61,24 @@ for (const width of WIDTHS) {
             }
         });
 
+        test('Grupos: group cards — full tap targets, member names never cut to a few letters', async ({ page }) => {
+            await page.goto('/organizations');
+            await dismissCountryBanner(page);
+            const card = page.getByTestId('org-card').first();
+            await expect(card).toBeVisible({ timeout: 30_000 });
+            await expectFits(page, 'group card');
+            const m = await card.evaluate((el) => ({
+                smallButtons: [...el.querySelectorAll('button')]
+                    .filter((b) => b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height < 43.5)
+                    .map((b) => `«${(b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20)}» ${Math.round(b.getBoundingClientRect().height)}px`),
+                // The member's name: the first span of each row.
+                nameWidths: [...el.querySelectorAll('li > span:first-child')].map((n) => Math.round(n.getBoundingClientRect().width)),
+            }));
+            expect(m.smallButtons, 'buttons under 44px').toEqual([]);
+            expect(m.nameWidths.length).toBeGreaterThan(0);
+            for (const w of m.nameWidths) expect(w, 'a member name is squeezed').toBeGreaterThanOrEqual(144);
+        });
+
         test('Notificaciones fits', async ({ page }) => {
             await page.goto('/notificaciones');
             await dismissCountryBanner(page);

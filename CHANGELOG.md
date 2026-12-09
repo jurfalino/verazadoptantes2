@@ -26,6 +26,11 @@ All notable changes to BuenAdoptante are documented here.
 - Formulario editor: the preview narrows to fit a 320px phone; «Compromiso de castración/esterilización» can break
   after the slash instead of pushing its switch off the screen.
 - Guía: a long step title hyphenates instead of overflowing.
+- Grupos cards: member names keep their room (they were cut to «Mar…» at 320px) — the role and «Quitar del grupo»
+  move under the name when the row is too narrow; every button is 44px tall (the ✏️ was 18px, now a pencil icon
+  with a label; «Invitar», «Salir»/«Eliminar», copy and «regenerar» were 28–35px); the rename field fits a phone.
+- Formulario editor: «Siempre se pregunta» and «solo perros/gatos» go on their own line under the name on a phone
+  instead of a « · » left at the end of a wrapped line; unchanged from sm up.
 - New test: these screens never scroll sideways at 320 and 360px, in Spanish.
 
 ## [2.59.24] - 2026-12-09
