@@ -2,6 +2,19 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.24] - 2026-12-09
+
+### Added
+- Form editor (Configuración → «Formulario y contrato» → Formulario): every question has «Ver», which shows that
+  question's screen exactly as the applicant sees it, with the changes not saved yet, right under the question. One
+  preview at a time; changing how a question is asked (options or free text, the simple or recommended wording,
+  children or people list, photos, phone) opens it on its own. Switched-off questions can be previewed too, and a
+  short note says when the question appears («Solo se pregunta si el animal es un gato», «Aparece debajo de…»,
+  «No se pregunta porque … está desactivada»). es/en/pt.
+- Public form app: a new `/form/preview` page renders one screen of the real form from settings in the link. It
+  cannot move between screens, send an application or save a draft, reports its height to the editor, and only our
+  app's pages may show it in a frame. `/form` is unchanged. Check: `node contract-app/scripts/preview-smoke.mjs <host>`.
+
 ## [2.59.23] - 2026-12-08
 
 ### Added
