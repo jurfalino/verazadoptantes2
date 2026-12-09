@@ -766,10 +766,14 @@ export default function PetShieldForm({ userId, animalId, groupHint, preview }: 
     const DRAFT_KEY = draftKey(userId, animalId)
 
     // ── State ──
-    // A preview opens on its screen (the re-map effect below keeps it there by id).
-    const [step, setStep] = useState(() => (preview
-        ? stepsForAnswers(configSchema, preview.answers, { animalSpecies: preview.species }).findIndex(s => s.id === preview.stepId)
-        : 0))
+    // A preview opens on its screen (the re-map effect below keeps it there by id);
+    // -1 = the screen isn't in the form, and nothing is shown (see below).
+    const [step, setStep] = useState(() => {
+        if (!preview) return 0
+        const i = stepsForAnswers(configSchema, preview.answers, { animalSpecies: preview.species }).findIndex(s => s.id === preview.stepId)
+        if (i === -1) console.warn('[PetShield] preview step not found', { stepId: preview.stepId })
+        return i
+    })
     // The household card being edited, if any — Continue waits for it.
     const [householdEditing, setHouseholdEditing] = useState<DraftPerson | null>(null)
     const [answers, setAnswers] = useState<Record<string, any>>(preview ? preview.answers : {})
@@ -1175,6 +1179,9 @@ export default function PetShieldForm({ userId, animalId, groupHint, preview }: 
             </div>
         )
     }
+
+    // A preview of a screen the form doesn't have shows nothing (height 0), not empty buttons.
+    if (preview && step === -1) return null
 
     // A preview's root: inert, and one phone screen tall instead of the frame's 100vh.
     const previewRoot = preview ? { inert: true, 'data-preview': '', style: { minHeight: PREVIEW_SCREEN_HEIGHT } } : {}

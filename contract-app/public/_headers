@@ -14,3 +14,7 @@
 # 2026-12-09 form-question-preview): only the app's own sites may frame it.
 /form/preview
   Content-Security-Policy: frame-ancestors https://buenadoptante.org https://www.buenadoptante.org https://staging.buenadoptante.org https://verazadoptantes2.pages.dev https://*.verazadoptantes2.pages.dev http://localhost:3000
+
+# The app serves the same page with a trailing slash; rules match exactly.
+/form/preview/
+  Content-Security-Policy: frame-ancestors https://buenadoptante.org https://www.buenadoptante.org https://staging.buenadoptante.org https://verazadoptantes2.pages.dev https://*.verazadoptantes2.pages.dev http://localhost:3000

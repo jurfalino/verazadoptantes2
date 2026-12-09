@@ -12,6 +12,11 @@ if (!base) {
 const HEIGHT = 'buenadoptante:form-preview-height'
 const SCREEN = 760 // PREVIEW_SCREEN_HEIGHT in src/lib/formPreview.ts
 
+// The real form's draft key for a rescuer link with no animal: draftKey(userId, null)
+// in src/lib/adoptionDocs.ts = `${LEGACY_DRAFT_KEY}:${userId ?? '-'}:${animalId ?? '-'}`.
+const draftKey = (userId) => `petshield_draft:${userId}:-`
+const SEEDED = { key: draftKey('smoke-rescuer'), value: JSON.stringify({ answers: { intent: 'self', hoursAlone: '2-4' }, stepId: 'hoursAlone' }) }
+
 const CASES = [
     { name: 'petExperience open → «¿Qué pasó con tu último animal?» as a text box', query: '?q=petExperience&cfg=way:petExperience:open',
         headings: ['¿Qué pasó con tu último animal?'], textarea: true },
@@ -20,6 +25,9 @@ const CASES = [
     // An optional screen: «Continuar» is enabled and Enter would advance on /form.
     { name: 'hoursAlone → Enter and «Continuar» both stay put', query: '?q=hoursAlone',
         headings: ['¿Cuántas horas al día estaría solo el animal?'], pressEnter: true },
+    // An applicant's saved draft on this device, for the same rescuer, on another screen.
+    { name: 'a saved draft for the same u is neither read nor touched', query: '?u=smoke-rescuer&q=petExperience',
+        headings: ['¿Qué pasó con tu último animal?'], draft: SEEDED },
     { name: 'petsCare with its host off → nothing, height 0 still posted', query: '?q=petsCare&cfg=existingPets', nothing: true },
     { name: 'unknown q → nothing, height 0 still posted', query: '?q=notAQuestion', nothing: true },
 ]
@@ -40,6 +48,11 @@ for (const c of CASES) {
             if (e.data && e.data.type === type) window.__heights.push(e.data.height)
         })
     }, HEIGHT)
+    if (c.draft) {
+        await page.addInitScript(({ key, value }) => {
+            if (localStorage.getItem(key) === null) localStorage.setItem(key, value)
+        }, c.draft)
+    }
 
     try {
         await page.goto(`${base}/form/preview${c.query}`, { waitUntil: 'networkidle' })
@@ -70,8 +83,9 @@ for (const c of CASES) {
         }
 
         if (requests.some(r => /\/submit(\?|$)/.test(r))) fail('a request to /submit was made')
-        const stored = await page.evaluate(() => localStorage.length)
-        if (stored !== 0) fail(`localStorage has ${stored} item(s)`)
+        const stored = await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)))
+        const want = c.draft ? { [c.draft.key]: c.draft.value } : {}
+        if (JSON.stringify(stored) !== JSON.stringify(want)) fail(`localStorage is ${JSON.stringify(stored)}, want ${JSON.stringify(want)}`)
 
         const heights = await page.evaluate(() => window.__heights)
         if (!heights.length) fail('no height message posted')
