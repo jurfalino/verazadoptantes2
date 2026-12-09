@@ -94,7 +94,9 @@ function ModuleShell({ icon, title, summary, href, children, testId, add, classN
         <section data-testid={testId} className={`bg-white rounded-2xl border border-stone-200 p-4 shadow-sm ${className}`}>
             <div className="flex items-center gap-3 md:min-h-[60px]">
                 <Link href={href} data-testid={`${testId}-header`} className="flex flex-1 min-w-0 items-center gap-3 min-h-11 group">
-                    <span className="w-10 h-10 shrink-0 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+                    {/* Decorative: on the smallest phones (<360px) it gives its room to the
+                        title, which beside «+ Agregar» otherwise ran under the button. */}
+                    <span className="w-10 h-10 shrink-0 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center max-[359px]:hidden">
                         <Icon name={icon} />
                     </span>
                     <span className="flex-1 min-w-0">

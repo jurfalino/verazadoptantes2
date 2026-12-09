@@ -192,7 +192,7 @@ export default function GuiaPage() {
                                                                 {label('stepPrefixEs', 'stepPrefixEn', 'stepPrefixPt', 'Fase', 'Phase', 'Fase')} {i + 1}
                                                             </span>
                                                         </div>
-                                                        <h3 className="text-lg font-semibold text-stone-900 mb-1 leading-snug">
+                                                        <h3 className="text-lg font-semibold text-stone-900 mb-1 leading-snug hyphens-auto break-words">
                                                             {pick(step.entry.titleEs, step.entry.titleEn, step.entry.titlePt)}
                                                         </h3>
                                                         {pick(step.entry.descriptionEs, step.entry.descriptionEn, step.entry.descriptionPt).trim() && (

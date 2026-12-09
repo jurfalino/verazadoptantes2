@@ -220,8 +220,11 @@ export default function NotificacionesPage() {
         );
     }
 
+    // width 100%: centred with auto margins in the layout's flex column, the box
+    // shrank to its content instead of the screen and its header couldn't wrap
+    // (the page scrolled sideways at 320–360px).
     return (
-        <div style={{ maxWidth: 720, margin: '0 auto', padding: '24px 16px' }}>
+        <div style={{ width: '100%', maxWidth: 720, margin: '0 auto', padding: '24px 16px' }}>
             {/* Header */}
             {/* Wraps at 390 instead of pushing «Marcar todo leído» off the screen (audit B4). */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 24 }}>

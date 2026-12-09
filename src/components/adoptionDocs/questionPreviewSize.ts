@@ -1,6 +1,6 @@
 /** The applicant's screen is drawn at a phone's width… */
 export const FRAME_WIDTH = 390;
-/** …and shown at this width in the editor. */
+/** …and shown at this width in the editor — narrower only where the screen has no room for it (small phones). */
 export const SHOWN_WIDTH = 260;
 /**
  * The height a preview screen has before the form app reports its own. Mirrors
@@ -14,9 +14,19 @@ export const PREVIEW_TIMEOUT_MS = 10_000;
 /** The message the form app posts on load and whenever its content height changes. */
 export const PREVIEW_HEIGHT_MESSAGE = 'buenadoptante:form-preview-height';
 
-/** A frame height, in the editor's pixels once scaled down to `SHOWN_WIDTH`. */
-export function scaledHeight(height: number): number {
-    return Math.round(height * SHOWN_WIDTH / FRAME_WIDTH);
+/** A frame height, in the editor's pixels once scaled down to `shown` (default `SHOWN_WIDTH`). */
+export function scaledHeight(height: number, shown: number = SHOWN_WIDTH): number {
+    return Math.round(height * shown / FRAME_WIDTH);
+}
+
+/**
+ * How wide the screen is shown in a space `available` px wide: `SHOWN_WIDTH`, or
+ * less when that doesn't fit (2px = its border, drawn outside the width).
+ * 0 = not laid out yet: keep the default.
+ */
+export function fitShownWidth(available: number): number {
+    if (!(available > 0)) return SHOWN_WIDTH;
+    return Math.max(1, Math.min(SHOWN_WIDTH, Math.floor(available) - 2));
 }
 
 /**

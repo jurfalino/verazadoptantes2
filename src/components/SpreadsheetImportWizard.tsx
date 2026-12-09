@@ -1165,7 +1165,7 @@ export default function SpreadsheetImportWizard() {
             <h1 className="text-2xl font-extrabold text-stone-900 mb-1">Importar adopciones desde planilla</h1>
             <p className="text-sm text-stone-500 mb-6">Subí una planilla (CSV o Excel) en cualquier formato; la IA la interpreta y vos validás/editás los registros antes de importar.</p>
 
-            <div className="flex gap-2 mb-6 text-xs font-semibold">
+            <div className="flex flex-wrap gap-2 mb-6 text-xs font-semibold">
                 {(['upload', 'confirm', 'dedup', 'import'] as Step[]).map((s, i) => (
                     <span key={s} className={`px-3 py-1 rounded-full ${step === s ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500'}`}>
                         {i + 1}. {s === 'upload' ? 'Subir' : s === 'confirm' ? 'Revisar' : s === 'dedup' ? 'Duplicados' : 'Importar'}

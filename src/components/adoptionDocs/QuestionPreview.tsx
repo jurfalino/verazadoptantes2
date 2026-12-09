@@ -1,10 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
 import {
-    FRAME_WIDTH, SHOWN_WIDTH, PLACEHOLDER_HEIGHT, PREVIEW_TIMEOUT_MS, scaledHeight, readPreviewHeight,
+    FRAME_WIDTH, SHOWN_WIDTH, PLACEHOLDER_HEIGHT, PREVIEW_TIMEOUT_MS, scaledHeight, fitShownWidth, readPreviewHeight,
     previewFailure, type PreviewFailureReason,
 } from './questionPreviewSize';
 
@@ -51,6 +51,18 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
     const [drawn, setDrawn] = useState<{ src: string; height: number } | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
     const revealed = useRef<number | null>(null);
+    /** The space the screen sits in: on a small phone it is narrower than SHOWN_WIDTH. */
+    const fitRef = useRef<HTMLDivElement>(null);
+    const [shown, setShown] = useState(SHOWN_WIDTH);
+    useLayoutEffect(() => {
+        const el = fitRef.current;
+        if (!el) return;
+        const fit = () => setShown(fitShownWidth(el.clientWidth));
+        fit();
+        const observer = new ResizeObserver(fit);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, []);
 
     const onState = useCallback((frameSrc: string, s: FrameState) => {
         setStates(prev => ({ ...prev, [frameSrc]: s }));
@@ -70,9 +82,11 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
 
     if (state.kind === 'failed') {
         return (
-            <div data-testid={testId} data-state="failed" role="alert" className="mx-auto text-[13px] text-stone-600" style={{ width: SHOWN_WIDTH }}>
-                {t('adoptionDocs.preview_failed')}{' '}
-                <span className="text-stone-400">({t('homeModules.error_code')}: {state.errorId})</span>
+            <div ref={fitRef}>
+                <div data-testid={testId} data-state="failed" role="alert" className="mx-auto text-[13px] text-stone-600" style={{ width: shown }}>
+                    {t('adoptionDocs.preview_failed')}{' '}
+                    <span className="text-stone-400">({t('homeModules.error_code')}: {state.errorId})</span>
+                </div>
             </div>
         );
     }
@@ -84,6 +98,7 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
     const layers = behind ? [behind.src, src] : [src];
 
     return (
+        <div ref={fitRef}>
         <div
             ref={boxRef}
             data-testid={testId}
@@ -91,7 +106,7 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
             aria-busy={loading}
             // box-content: the border sits outside the 260px, so it doesn't clip the frame.
             className="relative mx-auto box-content overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--surface-card)]"
-            style={{ width: SHOWN_WIDTH, height: scaledHeight(height) }}
+            style={{ width: shown, height: scaledHeight(height, shown) }}
         >
             {layers.map(layerSrc => (
                 <FrameLayer
@@ -101,6 +116,7 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
                     label={label}
                     height={height}
                     visible={layerSrc === src ? !loading : true}
+                    scale={shown / FRAME_WIDTH}
                     onState={onState}
                 />
             ))}
@@ -110,16 +126,19 @@ export function QuestionPreview({ src, row, label, testId, reveal = null }: Prop
                 </div>
             )}
         </div>
+        </div>
     );
 }
 
 /** One preview document: listens for its own heights and reports its state up. */
-function FrameLayer({ src, row, label, height, visible, onState }: {
+function FrameLayer({ src, row, label, height, visible, scale, onState }: {
     src: string | null;
     row: string;
     label: string;
     height: number;
     visible: boolean;
+    /** Shown width ÷ the phone width it is drawn at. */
+    scale: number;
     onState: (src: string, s: FrameState) => void;
 }) {
     const frameRef = useRef<HTMLIFrameElement>(null);
@@ -189,7 +208,7 @@ function FrameLayer({ src, row, label, height, visible, onState }: {
             style={{
                 width: FRAME_WIDTH,
                 height,
-                transform: `scale(${SHOWN_WIDTH / FRAME_WIDTH})`,
+                transform: `scale(${scale})`,
                 transformOrigin: '0 0',
             }}
         />

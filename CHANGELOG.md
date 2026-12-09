@@ -17,6 +17,17 @@ All notable changes to BuenAdoptante are documented here.
   which questions have a screen ever disagree.
 - `/form/preview` is kept out of search engines (`X-Robots-Tag: noindex`).
 
+### Fixed (small phones, 320–375px)
+- Grupos: the create form («Crear Organización») ran past the screen up to 375px wide — the name now has its own
+  line on a phone with the buttons under it, every control is 44px, and «✕» is an icon with a label. The invite
+  link row can no longer push its copy button out.
+- Notificaciones and Importar planilla scrolled sideways at 320–360px; they now fit.
+- Inicio: on phones under 360px the card icon gives its room to the title, which ran under «+ Agregar».
+- Formulario editor: the preview narrows to fit a 320px phone; «Compromiso de castración/esterilización» can break
+  after the slash instead of pushing its switch off the screen.
+- Guía: a long step title hyphenates instead of overflowing.
+- New test: these screens never scroll sideways at 320 and 360px, in Spanish.
+
 ## [2.59.24] - 2026-12-09
 
 ### Added

@@ -27,6 +27,11 @@ import GroupBrandingSection from '@/components/GroupBrandingSection';
 import DocsSourceDialog from '@/components/DocsSourceDialog';
 
 
+/** The create-group name field: its own line on a phone, sharing the row from sm up. */
+const CREATE_INPUT = 'min-w-0 basis-full sm:basis-0 flex-1 min-h-11 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none';
+/** «Crear Organización»: fills its line on a phone, sized to its text from sm up. */
+const CREATE_BUTTON = 'flex-1 sm:flex-none min-h-11 px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors';
+
 export default function OrganizationsPage() {
     const { data: session, status } = useSession();
     const router = useRouter();
@@ -131,24 +136,29 @@ export default function OrganizationsPage() {
             {/* Team activity feed */}
             {hasOrgs && <OrgActivityFeed />}
 
-            {/* Create new org — full form (empty state) or collapsible (has orgs) */}
+            {/* Create new org — full form (empty state) or collapsible (has orgs). On a
+                phone the name gets its own line and the buttons wrap under it; from sm up,
+                one row. min-w-0: an input's default width pushed the row past the screen
+                at 320–375px. */}
             {!hasOrgs ? (
                 <div className="bg-white rounded-xl border border-stone-200 p-5 mb-6 shadow-sm">
                     <p className="text-sm text-stone-600 mb-3">{t('organizations.create_description')}</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <input
                             type="text"
                             value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                             placeholder={t('organizations.name_placeholder')}
-                            className="flex-1 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                            className={CREATE_INPUT}
+                            data-testid="org-create-name"
                             maxLength={100}
                             onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
                         />
                         <button
                             onClick={handleCreate}
                             disabled={creating || !newName.trim()}
-                            className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors"
+                            className={CREATE_BUTTON}
+                            data-testid="org-create-submit"
                         >
                             {creating ? '...' : t('organizations.create')}
                         </button>
@@ -159,6 +169,7 @@ export default function OrganizationsPage() {
                     {!showCreateForm ? (
                         <button
                             onClick={() => setShowCreateForm(true)}
+                            data-testid="org-create-open"
                             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl border border-dashed transition-colors"
                             style={{ color: 'var(--accent)', borderColor: 'var(--border-accent)' }}
                         >
@@ -169,13 +180,14 @@ export default function OrganizationsPage() {
                             className="rounded-xl border p-4 shadow-sm"
                             style={{ background: 'var(--surface-card)', borderColor: 'var(--border-default)' }}
                         >
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <input
                                     type="text"
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
                                     placeholder={t('organizations.name_placeholder')}
-                                    className="flex-1 px-3 py-2 border border-stone-300 rounded-lg text-sm focus:ring-2 focus:ring-teal-500 focus:border-teal-500 outline-none"
+                                    className={CREATE_INPUT}
+                            data-testid="org-create-name"
                                     maxLength={100}
                                     autoFocus
                                     onKeyDown={(e) => {
@@ -186,16 +198,21 @@ export default function OrganizationsPage() {
                                 <button
                                     onClick={handleCreate}
                                     disabled={creating || !newName.trim()}
-                                    className="px-4 py-2 bg-teal-600 text-white rounded-lg text-sm font-medium hover:bg-teal-700 disabled:opacity-50 transition-colors"
+                                    className={CREATE_BUTTON}
+                            data-testid="org-create-submit"
                                 >
                                     {creating ? '...' : t('organizations.create')}
                                 </button>
                                 <button
+                                    type="button"
                                     onClick={() => { setShowCreateForm(false); setNewName(''); }}
-                                    className="px-3 py-2 text-sm rounded-lg transition-colors"
+                                    aria-label={t('common.cancel')}
+                                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-stone-100"
                                     style={{ color: 'var(--text-muted)' }}
                                 >
-                                    ✕
+                                    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M6 6l12 12M18 6L6 18" />
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -492,7 +509,7 @@ function OrgCard({ org, onRefresh, onAskDocsSource, docsEnabled, brandingEnabled
                             type="text"
                             readOnly
                             value={inviteUrl}
-                            className="flex-1 px-2 py-1.5 bg-white border border-teal-200 rounded text-xs text-stone-600 font-mono"
+                            className="min-w-0 flex-1 px-2 py-1.5 bg-white border border-teal-200 rounded text-xs text-stone-600 font-mono"
                         />
                         <button
                             onClick={handleCopy}

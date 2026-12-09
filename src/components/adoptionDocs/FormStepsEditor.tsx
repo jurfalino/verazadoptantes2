@@ -124,6 +124,14 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     const choice = householdQuestion(hidden);
 
     const label = (id: string) => t(OWN_LABEL_KEYS[id] ?? `petshield.fields.${settingKeyQuestion(id)}`);
+    /**
+     * A row's label as shown: may break after a slash. «castración/esterilización» is
+     * one word to the browser (no break after «/»), too wide for a 320px phone, and
+     * pushed the switch off the screen.
+     */
+    const rowLabel = (id: string) => label(id).replace(/\//g, '/\u200B');
+    /** Row labels shrink (and break a word that still doesn't fit) instead of pushing «Ver» and the switch out. */
+    const LABEL_FIT = 'min-w-0 break-words';
     /** The stored key a row's switch writes: `on:<id>` for default-off questions. */
     const rowKey = (id: string) => ((DEFAULT_OFF_FORM_STEPS as readonly string[]).includes(id) ? `on:${id}` : id);
 
@@ -190,7 +198,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     const previewBlock = (id: string) => {
         const info = previewInfo(id, hidden);
         return (
-            <div className="mx-2 mb-3 mt-1 rounded-2xl bg-stone-100 p-4 space-y-3" data-testid={`form-step-${id}-preview`}>
+            <div className="mx-1 mb-3 mt-1 rounded-2xl bg-stone-100 p-3 sm:mx-2 sm:p-4 space-y-3" data-testid={`form-step-${id}-preview`}>
                 <p className="text-xs font-semibold text-stone-700">{t('adoptionDocs.preview_title')}</p>
                 {info.notes.length > 0 && (
                     <div className="space-y-1" data-testid={`form-step-${id}-preview-note`}>
@@ -364,8 +372,8 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
             const locked = (
                 <div className="relative">
                     <div className="flex items-center justify-between gap-4 min-h-11 px-4 py-2" data-testid={`form-step-${id}`}>
-                        <span className="text-sm font-medium text-stone-700">
-                            {label(id)}
+                        <span className={`${LABEL_FIT} text-sm font-medium text-stone-700`}>
+                            {rowLabel(id)}
                             <span className="text-xs font-normal text-stone-500"> · {t('adoptionDocs.always_asked')}</span>
                         </span>
                         <span className="flex items-center shrink-0">
@@ -423,8 +431,8 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         className="w-full flex items-center justify-between gap-4 min-h-11 px-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors"
                         data-testid={`form-step-${id}`}
                     >
-                        <span className={`text-sm font-medium ${on ? 'text-stone-900' : 'text-stone-500'}`}>
-                            {label(id)}
+                        <span className={`${LABEL_FIT} text-sm font-medium ${on ? 'text-stone-900' : 'text-stone-500'}`}>
+                            {rowLabel(id)}
                             {species && <span className="text-xs font-normal text-stone-500"> · {t(`adoptionDocs.only_${species}`)}</span>}
                         </span>
                         <span className="flex items-center shrink-0">

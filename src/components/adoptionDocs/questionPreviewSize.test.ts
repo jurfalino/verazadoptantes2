@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scaledHeight, readPreviewHeight, previewFailure, PLACEHOLDER_HEIGHT, FRAME_WIDTH, SHOWN_WIDTH } from './questionPreviewSize';
+import { scaledHeight, fitShownWidth, readPreviewHeight, previewFailure, PLACEHOLDER_HEIGHT, FRAME_WIDTH, SHOWN_WIDTH } from './questionPreviewSize';
 
 const TYPE = 'buenadoptante:form-preview-height';
 
@@ -7,6 +7,20 @@ describe('scaledHeight', () => {
     it('scales a frame height to the shown width', () => {
         expect(scaledHeight(390)).toBe(260);
         expect(scaledHeight(PLACEHOLDER_HEIGHT)).toBe(Math.round(760 * SHOWN_WIDTH / FRAME_WIDTH));
+    });
+});
+
+describe('fitShownWidth', () => {
+    it('shows the screen at its usual width when there is room', () => {
+        expect(fitShownWidth(600)).toBe(SHOWN_WIDTH);
+        expect(fitShownWidth(SHOWN_WIDTH + 2)).toBe(SHOWN_WIDTH);
+    });
+    it('narrows it to the space on a small phone, border included', () => {
+        expect(fitShownWidth(241)).toBe(239);
+        expect(scaledHeight(780, 195)).toBe(390);
+    });
+    it('keeps the usual width before the space is laid out', () => {
+        expect(fitShownWidth(0)).toBe(SHOWN_WIDTH);
     });
 });
 
