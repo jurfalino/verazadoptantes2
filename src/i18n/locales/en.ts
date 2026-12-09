@@ -3600,7 +3600,6 @@ export const en = {
         preview_show: 'View',
         preview_hide: 'Hide',
         preview_title: 'What the applicant sees',
-        preview_note_always: 'Always asked.',
         preview_note_off: 'Not asked right now. If you turn it on, it looks like this.',
         preview_note_host_off: 'Not asked because “{host}” is turned off.',
         preview_note_under_carer: 'Shows up under “Is it for you or is it a gift?” when they choose “For me”.',

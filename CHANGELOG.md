@@ -2,6 +2,21 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.25] - 2026-12-09
+
+### Fixed (form question preview, after the EM + UX/UI review of 2.59.24)
+- Tapping an option no longer blanks the preview for a second or more (a black box on a dark-mode phone): the
+  previous screen stays in view until the new one is drawn, and the form app only says it is ready once its real
+  screen is on display — never while its own loading screen shows.
+- Changing how a question is asked scrolls its new screen into view when it would land below the fold (phones).
+- «Ver» sits in one column on every row: the always-asked rows (terms, name, email, phone, address) now have the
+  lock where the switch goes and «Siempre se pregunta» beside the name, like «solo perros». The terms row no longer
+  runs past its card at phone width. Their preview drops the note that repeated «Siempre se pregunta».
+- If the form app has no screen for a question the editor expects one for, the rescuer sees the error message with
+  an error code (logged) instead of an empty space. A new test fails if the editor's and the form app's rules on
+  which questions have a screen ever disagree.
+- `/form/preview` is kept out of search engines (`X-Robots-Tag: noindex`).
+
 ## [2.59.24] - 2026-12-09
 
 ### Added

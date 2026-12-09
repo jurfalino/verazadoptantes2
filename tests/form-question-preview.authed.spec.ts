@@ -114,9 +114,50 @@ test.describe('form question preview («Ver»)', () => {
         await expect.poll(look, { timeout: 15_000 }).toBe('shown:800px');
 
         await page.getByTestId('way-petExperience-open').click();
-        // A new frame loads, at the last height — not collapsed to one phone screen.
+        // A new frame loads, at the last height — not collapsed to one phone screen —
+        // and the screen that drew stays in view meanwhile: no blank box, no placeholder.
         await expect.poll(look, { intervals: [50] }).toBe('loading:800px');
+        await expect(frame.locator('iframe')).toHaveCount(2);
+        await expect(frame.locator('iframe:not(.invisible)')).toHaveCount(1);
+        await expect(frame.getByRole('status')).toHaveCount(0);
         await expect.poll(look).toBe('shown:800px');
+        await expect(frame.locator('iframe')).toHaveCount(1);
+    });
+
+    test('a form app with no screen for the question ends in an error code, not a blank', async ({ page }) => {
+        await page.route('**/form/preview?**', (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><body><script>
+                parent.postMessage({ type: 'buenadoptante:form-preview-height', height: 0 }, '*');
+            </script></body>`,
+        }));
+        await openEditor(page);
+        const reported = page.waitForRequest((r) => r.url().endsWith('/api/log-client-error')
+            && r.method() === 'POST' && r.postDataJSON()?.source === 'QuestionPreview', { timeout: 20_000 });
+        await page.getByTestId('form-step-carer-preview-toggle').click();
+        const body = (await reported).postDataJSON();
+        expect(body.extra.row).toBe('carer');
+        const frame = page.getByTestId('form-step-carer-preview-frame');
+        await expect(frame).toHaveAttribute('data-state', 'failed', { timeout: 15_000 });
+        await expect(frame).toContainText(body.errorId);
+    });
+
+    test('changing how a question is asked on a phone brings its new screen into view', async ({ page }) => {
+        await page.route('**/form/preview?**', (route) => route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><body><script>
+                parent.postMessage({ type: 'buenadoptante:form-preview-height', height: 760 }, '*');
+            </script></body>`,
+        }));
+        await page.setViewportSize({ width: 390, height: 844 });
+        await openEditor(page);
+        // The option at the bottom of the window: its preview opens below the fold.
+        const option = page.getByTestId('way-petExperience-open');
+        await option.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+        await option.click();
+        const frame = page.getByTestId('form-step-petExperience-preview-frame');
+        await expect(frame).toHaveAttribute('data-state', 'shown', { timeout: 15_000 });
+        await expect(frame).toBeInViewport({ ratio: 0.9 });
     });
 
     test('nothing scrolls sideways and labels never sit under «Ver» at 390px', async ({ page }) => {
@@ -137,13 +178,20 @@ test.describe('form question preview («Ver»)', () => {
                     clientWidth: document.documentElement.clientWidth,
                     labelRight: label ? label.getBoundingClientRect().right : null,
                     toggleLeft: btn ? btn.getBoundingClientRect().left : null,
+                    toggleRight: btn ? btn.getBoundingClientRect().right : null,
+                    rowScroll: document.querySelector(`[data-testid="form-step-${r}"]`)?.scrollWidth ?? 0,
+                    rowClient: document.querySelector(`[data-testid="form-step-${r}"]`)?.clientWidth ?? 0,
                 };
             }, row);
             expect(m.scrollWidth, `${row} (${state}): page scrolls sideways`).toBeLessThanOrEqual(m.clientWidth);
             expect(m.labelRight, `${row}: label not found`).not.toBeNull();
             expect(m.labelRight!, `${row} (${state}): label runs under the toggle`).toBeLessThanOrEqual(m.toggleLeft!);
+            expect(m.rowScroll, `${row} (${state}): the row overflows its card`).toBeLessThanOrEqual(m.rowClient);
+            return m.toggleRight!;
         };
 
+        /** Where each closed «Ver» ends: one column for every row, locked or not. */
+        const rights = new Set<number>();
         for (let i = 0; i < count; i++) {
             const toggle = toggles.nth(i);
             const testId = (await toggle.getAttribute('data-testid'))!;
@@ -151,10 +199,11 @@ test.describe('form question preview («Ver»)', () => {
             await toggle.scrollIntoViewIfNeeded();
             // Both words are measured: which is wider depends on the locale («View» > «Hide» in English).
             await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-            await check(row, 'closed');
+            rights.add(Math.round(await check(row, 'closed')));
             await toggle.click();
             await expect(toggle).toHaveAttribute('aria-expanded', 'true');
             await check(row, 'open');
         }
+        expect([...rights], '«Ver» sits in more than one column').toHaveLength(1);
     });
 });

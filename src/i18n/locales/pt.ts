@@ -3605,7 +3605,6 @@ export const pt = {
         preview_show: 'Ver',
         preview_hide: 'Ocultar',
         preview_title: 'Assim o adotante vê',
-        preview_note_always: 'Sempre é perguntada.',
         preview_note_off: 'Hoje não é perguntada. Se você ativá-la, fica assim.',
         preview_note_host_off: 'Não é perguntada porque «{host}» está desativada.',
         preview_note_under_carer: 'Aparece abaixo de «É para você ou é um presente?» quando escolhe «Para mim».',

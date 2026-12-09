@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scaledHeight, readPreviewHeight, startHeight, previewFailure, PLACEHOLDER_HEIGHT, FRAME_WIDTH, SHOWN_WIDTH } from './questionPreviewSize';
+import { scaledHeight, readPreviewHeight, previewFailure, PLACEHOLDER_HEIGHT, FRAME_WIDTH, SHOWN_WIDTH } from './questionPreviewSize';
 
 const TYPE = 'buenadoptante:form-preview-height';
 
@@ -41,27 +41,19 @@ describe('readPreviewHeight', () => {
     });
 });
 
-describe('startHeight', () => {
-    it('starts a first open at one phone screen', () => {
-        expect(startHeight(null, 'carer')).toBe(PLACEHOLDER_HEIGHT);
-    });
-
-    it('carries the last height of the same row into its next preview', () => {
-        expect(startHeight({ row: 'carer', height: 1180 }, 'carer')).toBe(1180);
-    });
-
-    it('never carries another row\'s height or an empty screen', () => {
-        expect(startHeight({ row: 'carer', height: 1180 }, 'rental')).toBe(PLACEHOLDER_HEIGHT);
-        expect(startHeight({ row: 'carer', height: 0 }, 'carer')).toBe(PLACEHOLDER_HEIGHT);
-    });
-});
-
 describe('previewFailure', () => {
     const page = 'https://buenadoptante.org/settings/adoption-docs';
 
     it('reports the row and the form app\'s origin when no height came', () => {
         expect(previewFailure('https://f.example/form/preview?q=carer&cfg=', 'carer', page)).toEqual({
             message: 'form preview: no height from form app (q=carer)',
+            extra: { row: 'carer', formOrigin: 'https://f.example' },
+        });
+    });
+
+    it('names a form app with no screen for an expected question', () => {
+        expect(previewFailure('https://f.example/form/preview?q=carer&cfg=', 'carer', page, 'noScreen')).toEqual({
+            message: 'form preview: form app has no screen for an expected question (q=carer)',
             extra: { row: 'carer', formOrigin: 'https://f.example' },
         });
     });

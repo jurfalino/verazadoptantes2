@@ -101,6 +101,13 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
     const { t } = useLanguage();
     /** The row whose preview is open: one at a time. */
     const [openRow, setOpenRow] = useState<string | null>(null);
+    /** Bumped when changing how a question is asked opens its preview: it scrolls into view once drawn. */
+    const [reveal, setReveal] = useState<{ row: string; n: number } | null>(null);
+    /** A change to how a question is asked shows its result: open the row's preview and bring it into view. */
+    const showChange = (id: string) => {
+        setOpenRow(id);
+        setReveal(r => ({ row: id, n: (r?.n ?? 0) + 1 }));
+    };
     const name = (by: string) => by || t('adoptionDocs.someone');
     const hiddenSet = new Set(hidden);
     // 'household' is not a question of its own here: it is the "detailed"
@@ -131,13 +138,12 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
         const next = new Set(hiddenSet);
         if (people) next.add('household'); else next.delete('household');
         onChange(inFormOrder(next));
-        setOpenRow('children');
+        showChange('children');
     };
 
     /** One note under a preview: when (or whether) the question shows up. */
     const noteText = (note: PreviewNote): string => {
         switch (note.kind) {
-            case 'always': return t('adoptionDocs.preview_note_always');
             case 'off': return t('adoptionDocs.preview_note_off');
             case 'hostOff': return t('adoptionDocs.preview_note_host_off').replace('{host}', label(note.host));
             case 'under': return t(`adoptionDocs.preview_note_under_${note.row}`);
@@ -156,7 +162,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 type="button"
                 aria-expanded={expanded}
                 aria-label={`${text}: ${label(id)}`}
-                onClick={() => setOpenRow(expanded ? null : id)}
+                onClick={() => { setOpenRow(expanded ? null : id); setReveal(null); }}
                 className={`${VER_CLASS} text-teal-700 hover:underline rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600`}
                 data-testid={`form-step-${id}-preview-toggle`}
             >
@@ -197,6 +203,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         row={id}
                         label={`${t('adoptionDocs.preview_title')}: ${label(id)}`}
                         testId={`form-step-${id}-preview-frame`}
+                        reveal={reveal?.row === id ? reveal.n : null}
                     />
                 )}
             </div>
@@ -261,7 +268,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 type="button"
                 role="switch"
                 aria-checked={phoneRequired}
-                onClick={() => { toggle('phone-optional'); setOpenRow('identity-phone'); }}
+                onClick={() => { toggle('phone-optional'); showChange('identity-phone'); }}
                 className="w-full flex items-center justify-between gap-4 min-h-11 pl-8 pr-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors"
                 data-testid="form-step-phone-required"
             >
@@ -282,7 +289,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         type="button"
                         role="radio"
                         aria-checked={style === value}
-                        onClick={() => { onChange(setAnswerStyle(id, value, hidden)); setOpenRow(id); }}
+                        onClick={() => { onChange(setAnswerStyle(id, value, hidden)); showChange(id); }}
                         data-testid={`style-${id}-${value}`}
                         className={`min-h-11 px-4 py-2 rounded-xl text-[13px] font-bold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${style === value
                             ? 'bg-teal-600 text-white border-transparent'
@@ -308,7 +315,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                 type="button"
                 role="switch"
                 aria-checked={on}
-                onClick={() => { toggle(key); setOpenRow(row); }}
+                onClick={() => { toggle(key); showChange(row); }}
                 className={`w-full flex items-center justify-between gap-4 min-h-11 ${indent} pr-4 py-2 text-left rounded-xl hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 transition-colors`}
                 data-testid={testId}
             >
@@ -337,7 +344,7 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
                         type="button"
                         role="radio"
                         aria-checked={way === value}
-                        onClick={() => { onChange(setQuestionWay(id, value, hidden)); setOpenRow(id); }}
+                        onClick={() => { onChange(setQuestionWay(id, value, hidden)); showChange(id); }}
                         data-testid={`way-${id}-${value}`}
                         className={`min-h-11 px-4 py-2 rounded-xl text-[13px] font-bold border text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${way === value
                             ? 'bg-teal-600 text-white border-transparent'
@@ -352,16 +359,21 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
 
     const row = (id: string) => {
         if (LOCKED.has(id)) {
+            // Same columns as a switch row: «Ver» over the same space, the lock where the
+            // switch sits, and «Siempre se pregunta» beside the name like «solo perros».
             const locked = (
-                <div className="flex items-center justify-between gap-4 min-h-11 px-4 py-2" data-testid={`form-step-${id}`}>
-                    <span className="text-sm font-medium text-stone-700">{label(id)}</span>
-                    <span className="flex items-center gap-2 shrink-0">
-                        {verButton(id)}
-                        <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500">
-                            <LockIcon />
-                            {t('adoptionDocs.always_asked')}
+                <div className="relative">
+                    <div className="flex items-center justify-between gap-4 min-h-11 px-4 py-2" data-testid={`form-step-${id}`}>
+                        <span className="text-sm font-medium text-stone-700">
+                            {label(id)}
+                            <span className="text-xs font-normal text-stone-500"> · {t('adoptionDocs.always_asked')}</span>
                         </span>
-                    </span>
+                        <span className="flex items-center shrink-0">
+                            {verSpace()}
+                            <span className="inline-flex w-10 justify-center text-stone-500"><LockIcon /></span>
+                        </span>
+                    </div>
+                    <span className="absolute right-16 top-1/2 z-10 -translate-y-1/2">{verButton(id)}</span>
                 </div>
             );
             return (

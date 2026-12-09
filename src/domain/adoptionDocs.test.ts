@@ -463,8 +463,8 @@ describe('shouldAskDocsSource («Al cambiar de grupos»)', () => {
 });
 
 describe('previewInfo', () => {
-    it('locked rows are always asked', () => {
-        expect(previewInfo('legal', [])).toEqual({ screen: true, notes: [{ kind: 'always' }] });
+    it('locked rows have a screen and no note (the row itself says «Siempre se pregunta»)', () => {
+        expect(previewInfo('legal', [])).toEqual({ screen: true, notes: [] });
     });
     it('a follow-up whose host is off has no screen', () => {
         expect(previewInfo('petsCare', ['existingPets'])).toEqual({ screen: false, notes: [{ kind: 'hostOff', host: 'existingPets' }] });

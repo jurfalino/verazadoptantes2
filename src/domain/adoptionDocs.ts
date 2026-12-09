@@ -165,7 +165,7 @@ export function isQuestionOn(rowId: string, hidden: readonly string[]): boolean 
 }
 
 export type PreviewNote =
-    | { kind: 'always' } | { kind: 'off' }
+    | { kind: 'off' }
     | { kind: 'hostOff'; host: 'existingPets' | 'willingToSterilize' }
     | { kind: 'under'; row: 'carer' | 'petsCare' | 'sterilizeHow' }
     | { kind: 'underHousehold'; host: 'children' | 'household' }
@@ -174,7 +174,8 @@ export type PreviewNote =
 
 /** What the editor tells a rescuer next to a question's preview: whether it has its own screen and when it shows up. */
 export function previewInfo(row: string, hidden: readonly string[]): { screen: boolean; notes: PreviewNote[] } {
-    if (LOCKED.has(row)) return { screen: true, notes: [{ kind: 'always' }] };
+    // A locked row says «Siempre se pregunta» itself: no note repeats it.
+    if (LOCKED.has(row)) return { screen: true, notes: [] };
     if (row === 'petsCare' && hidden.includes('existingPets')) return { screen: false, notes: [{ kind: 'hostOff', host: 'existingPets' }] };
     if (row === 'sterilizeHow' && hidden.includes('willingToSterilize')) return { screen: false, notes: [{ kind: 'hostOff', host: 'willingToSterilize' }] };
     const notes: PreviewNote[] = [];

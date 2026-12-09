@@ -39,27 +39,23 @@ export function readPreviewHeight(
     return height;
 }
 
-/** The last height the form app reported for the open row's preview. */
-export type LastHeight = { row: string; height: number } | null;
+/** Why a preview didn't show: no height in time, or the form app has no screen for it. */
+export type PreviewFailureReason = 'timeout' | 'noScreen';
 
 /**
- * The height a new preview frame starts at before its own height arrives: the
- * last one reported for the same row, so tapping an option doesn't collapse the
- * frame to one phone screen and regrow it. First open — or a row with no screen
- * of its own last time (0) — starts at `PLACEHOLDER_HEIGHT`.
+ * What a preview that never drew reports: the row in the message (so a failure
+ * on another row isn't folded into the first one's report) and the form app's
+ * origin as context. `src` null = the form app's address never loaded.
  */
-export function startHeight(last: LastHeight, row: string): number {
-    return last && last.row === row && last.height > 0 ? last.height : PLACEHOLDER_HEIGHT;
-}
-
-/**
- * What a preview that never got its height reports: the row in the message (so
- * a failure on another row isn't folded into the first one's report) and the
- * form app's origin as context. `src` null = the form app's address never loaded.
- */
-export function previewFailure(src: string | null, row: string, pageHref: string): { message: string; extra: { row: string; formOrigin: string | null } } {
+export function previewFailure(
+    src: string | null,
+    row: string,
+    pageHref: string,
+    reason: PreviewFailureReason = 'timeout',
+): { message: string; extra: { row: string; formOrigin: string | null } } {
     if (src === null) {
         return { message: `form preview: form app address unknown (q=${row})`, extra: { row, formOrigin: null } };
     }
-    return { message: `form preview: no height from form app (q=${row})`, extra: { row, formOrigin: new URL(src, pageHref).origin } };
+    const what = reason === 'noScreen' ? 'form app has no screen for an expected question' : 'no height from form app';
+    return { message: `form preview: ${what} (q=${row})`, extra: { row, formOrigin: new URL(src, pageHref).origin } };
 }
