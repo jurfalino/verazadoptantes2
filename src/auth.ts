@@ -1,13 +1,16 @@
 import NextAuth from "next-auth"
 import { authConfig } from "./auth.config"
 import { REQUIRED_SESSION_VERSION } from "./auth.config";
-import { SESSION_MAX_AGE_SECONDS } from "./config/constants";
+import { SESSION_MAX_AGE_SECONDS, ADOPTER_GATE_RECHECK_MS } from "./config/constants";
 import { getDb } from "@/lib/db";
 import { users, userProfiles } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { logger } from "@/lib/logger";
 import { activeViewAs, VIEW_AS_MAX_MS, type ViewAsClaim } from "@/domain/viewAs";
 import { markRequestReadOnly } from "@/lib/readOnlyGuard";
+import { sessionGateAction } from "@/domain/sessionGate";
+import { runAfterResponse } from "@/lib/background";
+import { recheckSessionGate } from "@/lib/sessionGate";
 
 export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
     ...authConfig,
@@ -21,48 +24,89 @@ export const { handlers, signIn, signOut, auth, unstable_update } = NextAuth({
             // so every request (including form-results, client nav, etc.) gets correct isAdmin
             // and sub, even if the JWT was issued before we added this or claims were missing.
             if (token.email) {
-                let row: { id: string; role: string | null } | undefined;
+                type Row = { id: string; role: string | null; gateCheckedAt: number | null; gateBlocked: boolean };
+                let row: Row | undefined;
+                const email = token.email as string;
+                const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+                const IDENTITY_SQL = `SELECT u.id, COALESCE(up.role, 'viewer') as role FROM user u
+                     LEFT JOIN user_profiles up ON up.user_id = u.id WHERE u.email = ? LIMIT 1`;
 
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                let d1: any;
                 try {
                     const { getRequestContext } = await import('@/lib/requestContext');
-                    const { env } = getRequestContext();
-                    if (env?.DB) {
-                        const r = await env.DB.prepare(
-                            `SELECT u.id, COALESCE(up.role, 'viewer') as role
+                    d1 = getRequestContext().env?.DB;
+                } catch {
+                    // Edge context unavailable (e.g., local dev) — use getDb() and Drizzle
+                }
+                if (d1) {
+                    try {
+                        const r = await d1.prepare(
+                            `SELECT u.id, COALESCE(up.role, 'viewer') as role,
+                                    up.gate_checked_at as gateCheckedAt, up.gate_blocked as gateBlocked
                              FROM user u
                              LEFT JOIN user_profiles up ON up.user_id = u.id
                              WHERE u.email = ? LIMIT 1`
-                        ).bind(token.email).first<{ id: string; role: string }>();
-                        row = r ?? undefined;
+                        ).bind(email).first() as { id: string; role: string; gateCheckedAt: number | null; gateBlocked: number | null } | null;
+                        row = r ? { id: r.id, role: r.role, gateCheckedAt: r.gateCheckedAt ?? null, gateBlocked: r.gateBlocked === 1 } : undefined;
+                    } catch (e) {
+                        // Migration 0111 not on this DB: identity must still resolve
+                        // (sub/isAdmin); only the live-session gate is off.
+                        logger.warn('jwt: gate columns unreadable, identity only', { error: errMsg(e) });
+                        try {
+                            const r = await d1.prepare(IDENTITY_SQL).bind(email).first() as { id: string; role: string } | null;
+                            row = r ? { id: r.id, role: r.role, gateCheckedAt: null, gateBlocked: false } : undefined;
+                        } catch (e2) {
+                            logger.warn('jwt: identity lookup failed (D1), trying Drizzle', { error: errMsg(e2) });
+                        }
                     }
-                } catch {
-                    // Edge context unavailable (e.g., local dev) — use getDb() and Drizzle
                 }
 
                 if (!row) {
                     try {
                         const db = await getDb();
                         if (db) {
-                            const u = await db
-                                .select({
-                                    id: users.id,
-                                    role: userProfiles.role,
-                                })
+                            const base = { id: users.id, role: userProfiles.role };
+                            const lookup = <T extends Record<string, unknown>>(cols: T) => db
+                                .select(cols)
                                 .from(users)
                                 .leftJoin(userProfiles, eq(users.id, userProfiles.userId))
-                                .where(eq(users.email, token.email as string))
-                                .limit(1)
-                                .then((rows: { id: string; role: string | null }[]) => rows[0]);
-                            if (u) row = { id: u.id, role: u.role ?? 'viewer' };
+                                .where(eq(users.email, email))
+                                .limit(1);
+                            try {
+                                const u = (await lookup({ ...base, gateCheckedAt: userProfiles.gateCheckedAt, gateBlocked: userProfiles.gateBlocked }))[0] as
+                                    { id: string; role: string | null; gateCheckedAt: Date | null; gateBlocked: number | null } | undefined;
+                                if (u) row = { id: u.id, role: u.role ?? 'viewer', gateCheckedAt: u.gateCheckedAt ? u.gateCheckedAt.getTime() : null, gateBlocked: u.gateBlocked === 1 };
+                            } catch (e) {
+                                logger.warn('jwt: gate columns unreadable, identity only', { error: errMsg(e) });
+                                const u = (await lookup(base))[0] as { id: string; role: string | null } | undefined;
+                                if (u) row = { id: u.id, role: u.role ?? 'viewer', gateCheckedAt: null, gateBlocked: false };
+                            }
                         }
-                    } catch {
-                        // ignore
+                    } catch (e) {
+                        logger.warn('jwt: identity lookup failed (Drizzle)', { error: errMsg(e) });
                     }
                 }
 
                 if (row) {
                     token.sub = row.id;
                     token.isAdmin = row.role === 'admin';
+
+                    // Adopter-login gate on a live session (src/lib/sessionGate.ts):
+                    // a person the gate blocked since signing in loses the session
+                    // here — null ends it (the next /api/auth/session clears the cookie).
+                    const gateAction = sessionGateAction(
+                        { isAdmin: !!token.isAdmin, gateBlocked: row.gateBlocked, gateCheckedAt: row.gateCheckedAt },
+                        Date.now(),
+                        ADOPTER_GATE_RECHECK_MS,
+                    );
+                    // Not on the sign-in itself: the gate just let this person
+                    // through (and reset the block), so a stale row must not loop them out.
+                    if (gateAction === 'revoke' && trigger !== 'signIn' && trigger !== 'signUp') return null;
+                    if (gateAction === 'recheck') {
+                        const userId = row.id;
+                        await runAfterResponse('sessionGateRecheck', () => recheckSessionGate(userId, email, new Date()), { userId });
+                    }
 
                     // One-time geo backfill: capture CF location headers for existing sessions
                     // that never triggered ensureUserProfile since we added geo columns.

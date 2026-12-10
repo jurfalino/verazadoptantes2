@@ -794,6 +794,10 @@ export const userProfiles = sqliteTable("user_profiles", {
     // «Formularios, contratos y controles de:» (src/domain/animalNotices.ts): NULL/'team' = the
     // whole team's animals (default), 'mine' = only the animals I added. Bell and email. Migration 0107.
     animalsScope: text("animals_scope"),
+    // Adopter-login gate re-run on live sessions (migration 0111, src/lib/sessionGate.ts):
+    // when it last ran for this person, and whether it said «blocked» (1 = signed out on the next request).
+    gateCheckedAt: integer("gate_checked_at", { mode: "timestamp_ms" }),
+    gateBlocked: integer("gate_blocked").notNull().default(0),
     // Mis adoptantes: the filters this person pinned onto the main screen — JSON array of
     // FilterKey (src/domain/adopterListView.ts), at most PIN_MAX. NULL = the defaults.
     adopterListPins: text("adopter_list_pins"),

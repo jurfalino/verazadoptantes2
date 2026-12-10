@@ -1,5 +1,6 @@
 'use client';
 
+import { onboardingMode } from '@/domain/onboarding';
 import { useState, useEffect } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { getCountryByCode, countries, type Country } from '@/config/countries';
@@ -77,6 +78,9 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
             if (s) {
                 setSettings(s);
                 if (s.name) setUserName(s.name);
+                // Email-code sign-ins arrive without a name: open the field
+                // so the welcome asks for it instead of showing «Sin nombre».
+                else setEditingName(true);
                 const termsUpToDate = (s.termsVersion ?? 0) >= CURRENT_TERMS_VERSION;
                 // Use !!s.country (not countryConfirmed) — the migration reset
                 // country_confirmed = 0 for all existing users, but their country
@@ -102,14 +106,10 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
         });
     }, [email]);
 
-    // Derive display mode.
-    // Key insight: the migration reset country_confirmed = 0 for all existing users,
-    // so we cannot use countryConfirmed to detect "new vs returning". Instead we use
-    // settings.country: if a country is set, the user completed onboarding before.
-    const needsTerms = !settings || (settings.termsVersion ?? 0) < CURRENT_TERMS_VERSION;
-    const hasSetCountryBefore = !!settings && !!settings.country;
-    const isNewUser     = !!settings && !settings.country;        // never been through onboarding
-    const isTermsUpdate = hasSetCountryBefore && needsTerms;      // returning user, T&C changed
+    // Derive display mode (rule + history in src/domain/onboarding.ts).
+    const mode = onboardingMode(settings, CURRENT_TERMS_VERSION);
+    const isNewUser     = mode === 'welcome';
+    const isTermsUpdate = mode === 'terms_update'; // returning user, T&C changed
     
     // Do not block the screen if they are actively trying to read the terms!
     const isExemptRoute = pathname === '/terms' || pathname === '/privacy';

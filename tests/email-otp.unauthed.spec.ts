@@ -61,18 +61,51 @@ async function overwriteCodeHash(email: string, code: string) {
     }
 }
 
+/** Runs one UPDATE on the code row(s) for `email` in both local DBs. */
+async function updateCodeRow(email: string, setClause: string) {
+    let Database: typeof import('better-sqlite3') | null = null;
+    try {
+        const mod = await import('better-sqlite3');
+        Database = ((mod as unknown as { default?: typeof import('better-sqlite3') }).default ?? mod) as typeof import('better-sqlite3');
+    } catch { Database = null; }
+    for (const db of localDbPaths()) {
+        if (Database) {
+            const conn = new Database(db);
+            try { conn.prepare(`UPDATE email_otp_codes SET ${setClause} WHERE email = ?`).run(email); } finally { conn.close(); }
+        } else {
+            execSync(`sqlite3 "${db}" "UPDATE email_otp_codes SET ${setClause} WHERE email='${email}';"`);
+        }
+    }
+}
+
+/** Marks a signed-in test account as blocked by the live-session gate (src/lib/sessionGate.ts). */
+async function markSessionBlocked(email: string) {
+    const stmt = `UPDATE user_profiles SET gate_blocked = 1 WHERE user_id = (SELECT id FROM user WHERE email = '${email}')`;
+    let Database: typeof import('better-sqlite3') | null = null;
+    try {
+        const mod = await import('better-sqlite3');
+        Database = ((mod as unknown as { default?: typeof import('better-sqlite3') }).default ?? mod) as typeof import('better-sqlite3');
+    } catch { Database = null; }
+    for (const db of localDbPaths()) {
+        if (Database) {
+            const conn = new Database(db);
+            try { conn.prepare(stmt).run(); } finally { conn.close(); }
+        } else {
+            execSync(`sqlite3 "${db}" "${stmt}"`);
+        }
+    }
+}
+
 async function openLoginModal(page: Page) {
     await page.goto('/');
     await dismissCountryBanner(page);
     await page.getByRole('button', { name: /sign in|iniciar sesión/i }).first().click();
 
-    // The email fields are collapsed behind the "or sign in with email"
-    // toggle — Google is the only option on show until it's clicked.
-    const reveal = page.getByTestId('otp-reveal-btn');
-    await expect(reveal).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('otp-email-input')).toHaveCount(0);
-    await reveal.click();
+    // Both ways in are on show from the start (Jon 2026-12-09): Google, then
+    // the email field right below it — no reveal step.
+    await expect(page.getByRole('button', { name: /continue with google|continuar con google/i })).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('otp-email-input')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('otp-reveal-btn')).toHaveCount(0);
 }
 
 async function requestCode(page: Page, email: string) {
@@ -91,8 +124,9 @@ test.describe('Email OTP login', () => {
         await requestCode(page, email);
 
         await overwriteCodeHash(email, KNOWN_CODE);
+        // The 6th digit signs in by itself (codes are pasted / autofilled
+        // whole) — no click on «Ingresar».
         await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
-        await page.getByTestId('otp-verify-btn').click();
 
         // signIn(redirect: false) sets the cookie from a fetch, then the form
         // reloads via location.assign — navigating before that reload lands
@@ -114,9 +148,9 @@ test.describe('Email OTP login', () => {
 
         await overwriteCodeHash(email, KNOWN_CODE);
         await page.getByTestId('otp-code-input').fill('654321');
-        await page.getByTestId('otp-verify-btn').click();
 
-        await expect(page.getByRole('alert')).toBeVisible({ timeout: 15000 });
+        // Filtered: Next's route announcer is a second (empty) alert on the page.
+        await expect(page.getByRole('alert').filter({ hasText: /incorrec|incorret|wrong/i })).toBeVisible({ timeout: 15000 });
 
         // Still unauthenticated: the protected route bounces home (middleware
         // adds ?authRequired=true, which HomeClient strips after opening the
@@ -124,4 +158,106 @@ test.describe('Email OTP login', () => {
         await page.goto('/settings');
         await page.waitForURL(u => !u.pathname.startsWith('/settings'), { timeout: 30000 });
     });
+
+    test('says so when the code has used up its tries', async ({ page }) => {
+        const email = `otp-e2e-${uid}-spent@example.com`;
+        await openLoginModal(page);
+        await requestCode(page, email);
+
+        await overwriteCodeHash(email, KNOWN_CODE);
+        await updateCodeRow(email, 'attempts = 5'); // OTP_MAX_ATTEMPTS
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
+
+        // Even the right code is refused now, and the message says why.
+        // Filtered: Next's route announcer is a second (empty) alert on the page.
+        await expect(page.getByRole('alert').filter({ hasText: /demasiados|too many|tentativas/i })).toBeVisible({ timeout: 15000 });
+    });
+
+    test('an email out of guesses for the hour is told to wait, even with a fresh code', async ({ page }) => {
+        const email = `otp-e2e-${uid}-locked@example.com`;
+        await openLoginModal(page);
+        await requestCode(page, email);
+
+        await overwriteCodeHash(email, KNOWN_CODE);
+        // OTP_EMAIL_HOURLY_GUESSES spent (on this row; in real life across
+        // several codes) — the right code is still refused, with «wait».
+        await updateCodeRow(email, 'attempts = 10');
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
+        await expect(page.getByRole('alert').filter({ hasText: /en un rato|in a bit|instantes/i })).toBeVisible({ timeout: 15000 });
+    });
+
+    test('says so when the code has expired', async ({ page }) => {
+        const email = `otp-e2e-${uid}-late@example.com`;
+        await openLoginModal(page);
+        await requestCode(page, email);
+
+        await overwriteCodeHash(email, KNOWN_CODE);
+        await updateCodeRow(email, 'expires_at = 1000');
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
+
+        // Filtered: Next's route announcer is a second (empty) alert on the page.
+        await expect(page.getByRole('alert').filter({ hasText: /venció|expired|expirou/i })).toBeVisible({ timeout: 15000 });
+    });
+
+    test('5 digits never submit; typing the 6th signs in', async ({ page }) => {
+        const email = `otp-e2e-${uid}-click@example.com`;
+        await openLoginModal(page);
+        await requestCode(page, email);
+
+        await overwriteCodeHash(email, KNOWN_CODE);
+        // 5 digits: nothing submits, the button stays disabled.
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE.slice(0, 5));
+        await expect(page.getByTestId('otp-verify-btn')).toBeDisabled();
+        // The 6th by keyboard auto-submits; the session is the proof.
+        await page.getByTestId('otp-code-input').press(KNOWN_CODE[5]);
+        await expect(page.getByRole('button', { name: /sign in|iniciar sesión/i }))
+            .toHaveCount(0, { timeout: 30000 });
+    });
+
+    test('the email field is as wide as the box (the whole address shows on a phone)', async ({ page }) => {
+        await openLoginModal(page);
+        // Narrow after opening: at phone width the header's sign-in button
+        // moves, and the modal reflows in place.
+        await page.setViewportSize({ width: 390, height: 844 });
+        const input = await page.getByTestId('otp-email-input').boundingBox();
+        const button = await page.getByTestId('otp-send-btn').boundingBox();
+        expect(input && button).toBeTruthy();
+        // Stacked: same width, input above the button.
+        expect(Math.abs(input!.width - button!.width)).toBeLessThan(2);
+        expect(input!.y).toBeLessThan(button!.y);
+        expect(input!.width).toBeGreaterThan(250);
+    });
+
+    test('a session the adopter gate blocks after sign-in ends on the next page; signing in again clears it', async ({ page }) => {
+        // Room for one wait on the 60s per-email resend gap.
+        test.setTimeout(150000);
+        const email = `otp-e2e-${uid}-revoked@example.com`;
+        const signInButton = page.getByRole('button', { name: /sign in|iniciar sesión/i });
+
+        await openLoginModal(page);
+        await requestCode(page, email);
+        await overwriteCodeHash(email, KNOWN_CODE);
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
+        await expect(signInButton).toHaveCount(0, { timeout: 30000 });
+
+        // The gate's verdict lands on the profile (as recheckSessionGate would write it).
+        await markSessionBlocked(email);
+        await page.goto('/settings');
+        await page.waitForURL(u => !u.pathname.startsWith('/settings'), { timeout: 30000 });
+
+        // Not actually flagged, so a fresh sign-in passes the gate and resets the block.
+        await openLoginModal(page);
+        await requestCode(page, email).catch(async () => {
+            // The 60s per-email gap may still be running from the first code; wait it out once.
+            await page.waitForTimeout(61_000);
+            await page.getByTestId('otp-send-btn').click();
+            await expect(page.getByTestId('otp-code-input')).toBeVisible({ timeout: 15000 });
+        });
+        await overwriteCodeHash(email, KNOWN_CODE);
+        await page.getByTestId('otp-code-input').fill(KNOWN_CODE);
+        await expect(signInButton).toHaveCount(0, { timeout: 30000 });
+        await page.goto('/settings');
+        await expect(page).toHaveURL(/\/settings/, { timeout: 30000 });
+    });
 });
+

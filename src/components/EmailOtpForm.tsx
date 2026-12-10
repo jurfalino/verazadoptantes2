@@ -2,7 +2,7 @@
 
 /**
  * Email OTP sign-in — the two-step "email → 6-digit code" form shared by
- * LoginModal and the full-page Login. Rendered only when the caller has
+ * LoginModal and the /auth-error recovery page. Rendered only when the caller has
  * confirmed ENABLE_EMAIL_OTP via /api/config.
  *
  * Verification goes through signIn('email-otp', { redirect: false }) so the
@@ -22,6 +22,7 @@ import { savePendingOtp, readPendingOtp, clearPendingOtp } from '@/lib/pendingOt
 import { currentReturnPath } from '@/lib/googleSignIn';
 import { resolveErrorId } from '@/lib/clientErrorReporter';
 import { handledAsStale } from '@/lib/errorMessage';
+import { otpRefusal } from '@/domain/otpSignIn';
 
 const RESEND_COOLDOWN_SEC = 60; // matches the server's per-email min gap
 
@@ -90,14 +91,21 @@ export default function EmailOtpForm({
         }
     };
 
-    const verifyCode = async () => {
-        if (busy || code.length !== 6) return;
+    // Takes the code explicitly so the 6th digit can submit before state settles.
+    const verifyCode = async (value: string = code) => {
+        if (busy || value.length !== 6) return;
         setBusy(true);
         setError(null);
         try {
-            const res = await signIn('email-otp', { email, code, redirect: false });
+            const res = await signIn('email-otp', { email, code: value, redirect: false });
             if (res?.error) {
-                setError(t('login.code_invalid'));
+                const refusal = otpRefusal(res);
+                if (refusal.kind === 'blocked') {
+                    clearPendingOtp();
+                    window.location.assign(refusal.redirectTo);
+                    return;
+                }
+                setError(t(refusal.key));
                 setBusy(false);
                 return;
             }
@@ -114,7 +122,9 @@ export default function EmailOtpForm({
     if (step === 'email') {
         return (
             <div className="space-y-2">
-                <div className="flex gap-2">
+                {/* Stacked: side by side left ~110px for the address on a phone,
+                    too little to spot a typo before the code goes out. */}
+                <div className="flex flex-col gap-2">
                     <input
                         type="email"
                         value={email}
@@ -124,13 +134,13 @@ export default function EmailOtpForm({
                         autoComplete="email"
                         autoFocus={autoFocusEmail}
                         data-testid="otp-email-input"
-                        className="flex-1 min-w-0 px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        className="w-full px-3 py-2.5 text-base sm:text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     <button
                         onClick={sendCode}
                         disabled={busy || !email.trim()}
                         data-testid="otp-send-btn"
-                        className="px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
+                        className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors disabled:opacity-50"
                     >
                         {busy ? t('login.sending') : t('login.email_btn')}
                     </button>
@@ -154,7 +164,15 @@ export default function EmailOtpForm({
                     autoComplete="one-time-code"
                     maxLength={6}
                     value={code}
-                    onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+                    // Locked while a code is being checked, so an edit mid-check
+                    // isn't silently left unsubmitted.
+                    readOnly={busy}
+                    onChange={e => {
+                        const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
+                        setCode(digits);
+                        // Codes are usually pasted or autofilled whole: sign in on the 6th digit.
+                        if (digits.length === 6) verifyCode(digits);
+                    }}
                     onKeyDown={e => e.key === 'Enter' && verifyCode()}
                     placeholder="123456"
                     aria-label={t('login.code_label')}
@@ -162,7 +180,7 @@ export default function EmailOtpForm({
                     className="flex-1 min-w-0 px-3 py-2 text-lg tracking-[0.3em] font-mono text-center border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
                 <button
-                    onClick={verifyCode}
+                    onClick={() => verifyCode()}
                     disabled={busy || code.length !== 6}
                     data-testid="otp-verify-btn"
                     className="px-4 py-2 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"

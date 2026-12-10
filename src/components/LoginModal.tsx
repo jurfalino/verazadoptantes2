@@ -48,11 +48,10 @@ export function LoginPanel({ redirectPath, onClose, reason = null, className = '
     // behind the reveal link: iOS in-app browsers (no way out to Safari), a
     // failed hand-off, or the receiver sending the visitor back to us.
     const emailFirst = reason === 'email-first' || handoffFailed || (env.inApp !== null && env.os !== 'android');
-    // Google stays the single visible choice; the email fields appear only
-    // after the user asks for them (progressive disclosure —
-    // docs/ux-ui-guidelines.md §4.4, and the pattern users already know from
-    // Slack/Notion, §4.6 Jakob's Law). A code already sent reopens them.
-    const [emailOtpOpen, setEmailOtpOpen] = useState(reason === 'email-code');
+    // Both ways in are on show: Google first, the email code right below it
+    // (Jon 2026-12-09). It used to hide behind «O ingresá con tu email ▾»;
+    // nothing in Google's branding rules or market practice asks for that,
+    // and it cost people without Google (or in an in-app browser) a find.
     const appName = inAppDisplayName(env.inApp) ?? t('login.inapp_this_app');
 
     // Public flag read — the email option only renders when an admin has
@@ -103,7 +102,8 @@ export function LoginPanel({ redirectPath, onClose, reason = null, className = '
         await signIn('dev-login', { email: devEmail, redirectTo: redirectPath || currentReturnPath() });
     };
 
-    const emailForm = <EmailOtpForm redirectPath={redirectPath || undefined} autoFocusEmail={!emailFirst} />;
+    // No autofocus: on a phone the keyboard would cover the Google button.
+    const emailForm = <EmailOtpForm redirectPath={redirectPath || undefined} />;
 
     return (
         <div className={`bg-white rounded-2xl shadow-2xl max-w-sm w-full p-8 relative border border-teal-100 ${className}`}>
@@ -115,8 +115,8 @@ export function LoginPanel({ redirectPath, onClose, reason = null, className = '
             </button>
 
             <div className="text-center mb-8">
-                <h2 className="text-2xl font-semibold text-teal-900 tracking-tight">{t('auth.login_title') || 'Sign In'}</h2>
-                <p className="text-teal-700 text-sm mt-2">{t('auth.login_desc') || 'Sign in to access this information.'}</p>
+                <h2 className="text-2xl font-semibold text-teal-900 tracking-tight">{t('auth.login_title')}</h2>
+                <p className="text-teal-700 text-sm mt-2">{t('auth.login_desc')}</p>
             </div>
 
             <div className="space-y-4">
@@ -155,34 +155,17 @@ export function LoginPanel({ redirectPath, onClose, reason = null, className = '
                 )}
                 {googleError && <p className="text-xs text-rose-600 text-center" role="alert">{googleError}</p>}
 
-                {/* Email OTP login — feature-flagged, collapsed until asked for */}
+                {/* Email OTP login — feature-flagged, always open under Google */}
                 {emailOtpEnabled && !emailFirst && (
                     <>
                         <div className="flex items-center gap-3 my-2">
                             <div className="flex-1 h-px bg-stone-200" />
-                            <button
-                                type="button"
-                                onClick={() => setEmailOtpOpen(v => !v)}
-                                aria-expanded={emailOtpOpen}
-                                aria-controls="email-otp-panel"
-                                data-testid="otp-reveal-btn"
-                                className="flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 transition-colors rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2"
-                            >
-                                {t('login.email_label')}
-                                <svg
-                                    className={`w-3.5 h-3.5 transition-transform duration-200 ${emailOtpOpen ? 'rotate-180' : ''}`}
-                                    fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"
-                                >
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                            </button>
+                            <span className="text-xs font-medium text-teal-700">{t('login.email_label')}</span>
                             <div className="flex-1 h-px bg-stone-200" />
                         </div>
-                        {emailOtpOpen && (
-                            <div id="email-otp-panel">
-                                {emailForm}
-                            </div>
-                        )}
+                        <div id="email-otp-panel" data-testid="otp-panel">
+                            {emailForm}
+                        </div>
                     </>
                 )}
 

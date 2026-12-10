@@ -65,6 +65,18 @@ export async function recentSendTimes(db: Db, email: string, since: Date): Promi
     return rows.map((r: { createdAt: Date }) => r.createdAt);
 }
 
+/**
+ * Verify attempts spent on this email's codes created since `since`, retired
+ * rows included — replacing a code must not reset the guess budget.
+ */
+export async function recentAttemptTotal(db: Db, email: string, since: Date): Promise<number> {
+    const rows = await db
+        .select({ total: sql<number>`COALESCE(SUM(${emailOtpCodes.attempts}), 0)` })
+        .from(emailOtpCodes)
+        .where(and(eq(emailOtpCodes.email, email), gt(emailOtpCodes.createdAt, since)));
+    return Number(rows[0]?.total ?? 0);
+}
+
 export async function countRecentByIp(db: Db, ip: string, since: Date): Promise<number> {
     const rows = await db
         .select({ id: emailOtpCodes.id })

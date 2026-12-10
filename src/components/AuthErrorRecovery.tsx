@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { startGoogleSignIn } from '@/lib/googleSignIn';
-import { resolveErrorId } from '@/lib/clientErrorReporter';
+import { resolveErrorId, reportClientError } from '@/lib/clientErrorReporter';
 import { handledAsStale } from '@/lib/errorMessage';
+import { useLanguage } from '@/context/LanguageContext';
+import EmailOtpForm from '@/components/EmailOtpForm';
 
 /**
  * Recovery UI for LEGITIMATE auth failures (as opposed to the adopter-login
@@ -23,6 +25,26 @@ import { handledAsStale } from '@/lib/errorMessage';
 export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: string }) {
     const [loading, setLoading] = useState(false);
     const [errorId, setErrorId] = useState<string | null>(null);
+    // Google just failed (often a dropped cookie on Android, or an in-app
+    // browser), so offer the way in that doesn't depend on it.
+    const [emailOtpEnabled, setEmailOtpEnabled] = useState(false);
+    const { t } = useLanguage();
+
+    useEffect(() => {
+        fetch('/api/config')
+            .then(res => res.json())
+            .then((data) => {
+                const cfg = data as { config?: Record<string, string> };
+                setEmailOtpEnabled(cfg.config?.ENABLE_EMAIL_OTP === 'true');
+            })
+            .catch((e) => {
+                reportClientError({
+                    level: 'warn',
+                    message: `auth-error config fetch failed: ${e instanceof Error ? e.message : String(e)}`,
+                    source: 'AuthErrorRecovery.config',
+                });
+            });
+    }, []);
 
     const retry = async () => {
         setLoading(true);
@@ -67,6 +89,16 @@ export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: strin
                     <p className="mt-2 text-xs text-rose-600" role="alert">
                         No pudimos abrir Google. Probá de nuevo. (Código: {errorId})
                     </p>
+                )}
+                {emailOtpEnabled && (
+                    <div className="mt-6 text-left" data-testid="auth-error-email-otp">
+                        <div className="flex items-center gap-3 mb-3">
+                            <div className="flex-1 h-px bg-stone-200" />
+                            <span className="text-xs font-medium text-teal-700">{t('login.email_label')}</span>
+                            <div className="flex-1 h-px bg-stone-200" />
+                        </div>
+                        <EmailOtpForm redirectPath={returnTo} />
+                    </div>
                 )}
                 <Link href="/" className="block mt-3 text-sm text-stone-500 hover:text-stone-700">
                     Volver al inicio

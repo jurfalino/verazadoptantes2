@@ -22,10 +22,10 @@ import { resolveEmailConfig } from '@/lib/emailConfig';
 import { sendEmailViaResend, buildOtpEmail, type EmailLocale } from '@/lib/email';
 import {
     normalizeOtpEmail, generateOtpCode, hashOtpCode, resolveAuthSecret,
-    OTP_TTL_MS, OTP_MIN_GAP_MS, OTP_HOURLY_MAX, OTP_IP_HOURLY_MAX,
+    OTP_TTL_MS, OTP_MIN_GAP_MS, OTP_HOURLY_MAX, OTP_IP_HOURLY_MAX, OTP_EMAIL_HOURLY_GUESSES,
 } from '@/lib/otp';
 import {
-    recentSendTimes, countRecentByIp, retireActiveOtps, purgeOldOtps, insertOtp, retireOtp,
+    recentSendTimes, countRecentByIp, retireActiveOtps, purgeOldOtps, insertOtp, retireOtp, recentAttemptTotal,
 } from '@/lib/otpStore';
 
 export type RequestEmailOtpResult =
@@ -71,6 +71,10 @@ export async function requestEmailOtp(emailRaw: string, locale: string): Promise
             return { success: false, error: 'rate_limited', retryAfterSec };
         }
         if (sends.length >= OTP_HOURLY_MAX) {
+            return { success: false, error: 'rate_limited' };
+        }
+        // Out of guesses for the hour: a new code couldn't be used anyway.
+        if (await recentAttemptTotal(db, email, new Date(now.getTime() - HOUR_MS)) >= OTP_EMAIL_HOURLY_GUESSES) {
             return { success: false, error: 'rate_limited' };
         }
         if (requestIp && await countRecentByIp(db, requestIp, new Date(now.getTime() - HOUR_MS)) >= OTP_IP_HOURLY_MAX) {

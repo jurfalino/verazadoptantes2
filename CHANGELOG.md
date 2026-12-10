@@ -2,6 +2,40 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.27] - 2026-12-09
+
+Sign-in, after a CX review (production logs, a signed-out phone walk, market practice) and Jon's decisions.
+
+### Changed
+- The sign-in box shows both ways in from the start: «Continuar con Google», and the email code right below it
+  (it hid behind «O ingresá con tu email ▾»). Title «Entrá o creá tu cuenta» / «Si es tu primera vez, la creamos
+  al instante.» — «Crear mi cuenta» on /funcionalidades no longer lands on «Iniciar Sesión». es/en/pt.
+- The email field sits full width above «Enviarme un código» (it was ~110px on a phone: no way to spot a typo).
+- The code signs in on its 6th digit (pasted or autofilled codes need no tap); the box is locked while it checks.
+
+### Fixed
+- New rescuers' first screen was «Actualizamos nuestros Términos»: the welcome (name, terms, country) only showed
+  when no country was detected, and the IP always fills it. Never accepting terms now means new
+  (`src/domain/onboarding.ts`) — so they get «¡Bienvenido!» and then the guided tour, as designed. Email-code
+  sign-ins arrive without a name; the welcome now opens the name field instead of showing «Sin nombre».
+- When Google sign-in fails (/auth-error «No pudimos iniciar tu sesión»), the page also offers the email code.
+- Code refusals say what happened: «Ese código ya venció», «Demasiados intentos con ese código», or — out of
+  guesses for the hour — «Demasiados intentos. Probá de nuevo en un rato.». No code at all stays the generic
+  message, so nothing reveals who asked for one.
+- A blocked adopter signing in by email code saw «Código incorrecto» forever; they now get the same neutral page
+  as a Google sign-in.
+
+### Security
+- Flagged adopters already signed in are cut off: the adopter-login gate re-runs every 30 min per signed-in person
+  (in the background, one run per interval), and a «blocked» verdict ends the session on the next page. A sign-in
+  the gate lets through clears it. Admins are never affected. Migration 0111 adds `user_profiles.gate_checked_at`
+  and `gate_blocked`. Tabs from builds before this one (forwarded via the deploy map) are not gated until those
+  builds leave the map.
+- Email codes: at most 10 guesses per email per hour across codes (per-code only, new codes reset the budget —
+  ~50 guesses/hour). Also stops sending codes that couldn't be used.
+- Google sign-in requires Google's `email_verified`: accounts merge by email, and an unconfirmed non-Gmail
+  address must not open its owner's account. Refused sign-ins land on the recovery page with the email code.
+
 ## [2.59.26] - 2026-12-09
 
 ### Fixed
