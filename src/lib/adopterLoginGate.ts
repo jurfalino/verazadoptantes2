@@ -31,6 +31,7 @@
  */
 
 import { ratingBansAdopting } from '@/domain/ratings';
+import { containsEmailAddress } from '@/domain/emailMatch';
 import { adopters, adoptions, duplicateTokens, adopterHistory } from '@/db/schema';
 import { eq, and, like, isNull, desc, sql } from 'drizzle-orm';
 import { APPLICATION_AUTO_ACTOR } from '@/domain/constants';
@@ -96,14 +97,17 @@ export async function checkAdopterLoginGate(rawEmail: string): Promise<GateResul
         //    might not be in the token index. Cheaper than running the full
         //    findAdopters pipeline at login time. The token check above is
         //    O(1) on an indexed key; this is O(n) but n is small (~hundreds).
-        const fallbackRows = await db.select({ id: adopters.id })
+        const fallbackRows = await db.select({ id: adopters.id, contactInfo: adopters.contactInfo })
             .from(adopters)
             .where(and(
                 isNull(adopters.deletedAt),
                 like(adopters.contactInfo, `%${email}%`),
             ));
         const adopterIds = new Set<string>([...adopterIdsFromTokens]);
-        for (const r of fallbackRows as { id: string }[]) adopterIds.add(r.id);
+        // LIKE finds substrings («ana@…» inside «mariana@…»): keep whole addresses only.
+        for (const r of fallbackRows as { id: string; contactInfo: string | null }[]) {
+            if (containsEmailAddress(r.contactInfo, email)) adopterIds.add(r.id);
+        }
 
         if (adopterIds.size === 0) return PASS;
 

@@ -131,6 +131,7 @@ export default function EmailOtpForm({
                         onChange={e => setEmail(e.target.value)}
                         onKeyDown={e => e.key === 'Enter' && sendCode()}
                         placeholder={t('login.email_placeholder')}
+                        aria-label={t('login.email_input_label')}
                         autoComplete="email"
                         autoFocus={autoFocusEmail}
                         data-testid="otp-email-input"

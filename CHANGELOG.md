@@ -2,6 +2,32 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.28] - 2026-12-10
+
+Sign-in, after the EM + UX/UI review of 2.59.27 and Jon's copy calls.
+
+### Changed
+- One verb for signing in, in Spanish: «Ingresar» on buttons, «Ingresá…» in sentences (was Entrar / Iniciar
+  sesión / Ingresar / Entrá). Box title «Ingresá o creá tu cuenta»; «Ingresá para continuar» when a page needs an
+  account; «Te mandamos un código…» (was «Te enviaremos»).
+- In Instagram/Facebook on an iPhone (or after a failed hand-off to Chrome), Google is a small link —
+  «¿Preferís Google? Abrí esta página en Safari o probá acá igual» — instead of a second big button under the
+  message that it usually doesn't work there. The message says «muchas veces no funciona» (it sometimes does).
+  es/en/pt.
+- Email placeholder «tu@email.com» (was «vet@clinica.com»). The welcome says «¡Te damos la bienvenida!».
+- /auth-error after a Google failure: «No pudiste ingresar con Google», with «Ingresar con Google» and the email
+  code; the body no longer mentions an expired link or cookies.
+
+### Fixed
+- On short screens (320px, Instagram's bar, an open keyboard) the sign-in box couldn't scroll and its top and ✕
+  were out of reach; it scrolls now. «Continuar con Google» no longer wraps to two lines at 320px.
+- The welcome no longer opens the keyboard over the terms and «Sí, estoy en…» when it asks a code user for their
+  name; the name field is 16px (no iOS zoom) and labelled.
+- «O ingresá con tu email» is grey, not link-teal (it isn't tappable). The email field and the ✕ have accessible
+  names; the ✕ is a 44px target.
+- The adopter-login gate matched an email inside a longer address («ana@gmail.com» in «mariana@gmail.com»); now
+  only whole addresses match. It mattered more since 2.59.27 re-checks every signed-in person.
+
 ## [2.59.27] - 2026-12-09
 
 Sign-in, after a CX review (production logs, a signed-out phone walk, market practice) and Jon's decisions.

@@ -71,19 +71,18 @@ export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: strin
                     </svg>
                 </div>
                 <h1 className="text-xl font-semibold text-stone-900 mb-2">
-                    No pudimos iniciar tu sesión
+                    No pudiste ingresar con Google
                 </h1>
                 <p className="text-stone-600 text-sm leading-relaxed mb-6">
-                    Puede que el enlace de acceso haya expirado. Volvé a intentarlo —
-                    normalmente se resuelve al reintentar. Si sigue fallando, probá desde
-                    tu navegador principal (no dentro de otra app) o borrá las cookies del sitio.
+                    Volvé a intentarlo: casi siempre se resuelve al reintentar. Si sigue
+                    fallando, ingresá con un código que te mandamos por email.
                 </p>
                 <button
                     onClick={retry}
                     disabled={loading}
                     className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60 transition-colors"
                 >
-                    {loading ? 'Redirigiendo…' : 'Iniciar sesión con Google'}
+                    {loading ? 'Redirigiendo…' : 'Ingresar con Google'}
                 </button>
                 {errorId && (
                     <p className="mt-2 text-xs text-rose-600" role="alert">
@@ -94,7 +93,7 @@ export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: strin
                     <div className="mt-6 text-left" data-testid="auth-error-email-otp">
                         <div className="flex items-center gap-3 mb-3">
                             <div className="flex-1 h-px bg-stone-200" />
-                            <span className="text-xs font-medium text-teal-700">{t('login.email_label')}</span>
+                            <span className="text-xs font-medium text-stone-500">{t('login.email_label')}</span>
                             <div className="flex-1 h-px bg-stone-200" />
                         </div>
                         <EmailOtpForm redirectPath={returnTo} />

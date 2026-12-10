@@ -58,7 +58,7 @@ test.describe('Unauthenticated User — PII Masking', () => {
         await expect(page.getByText(/found \d+ match|\d+ resultados encontrados/i)).toBeVisible({ timeout: 30000 });
 
         // Unauthenticated users see "(login to view)" next to masked contact info
-        await expect(page.getByText(/login to view|iniciar sesión para ver/i).first()).toBeVisible({ timeout: 30000 });
+        await expect(page.getByText(/login to view|iniciar sesión para ver|ingresá para ver/i).first()).toBeVisible({ timeout: 30000 });
     });
 
     test('Clicking search result card prompts login instead of navigating', async ({ page }) => {
@@ -74,7 +74,7 @@ test.describe('Unauthenticated User — PII Masking', () => {
 
         // Should show login modal instead of navigating to profile
         // The login modal uses Google sign-in
-        await expect(page.getByText(/sign in|iniciar sesión/i).first()).toBeVisible({ timeout: 30000 });
+        await expect(page.getByText(/sign in|iniciar sesión|ingresar/i).first()).toBeVisible({ timeout: 30000 });
 
         // URL should NOT have changed to an adopter profile
         expect(page.url()).not.toMatch(/\/adopter\/test-adopter/);

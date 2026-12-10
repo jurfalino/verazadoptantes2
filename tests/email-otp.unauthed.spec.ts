@@ -99,7 +99,11 @@ async function markSessionBlocked(email: string) {
 async function openLoginModal(page: Page) {
     await page.goto('/');
     await dismissCountryBanner(page);
-    await page.getByRole('button', { name: /sign in|iniciar sesión/i }).first().click();
+    // A click that lands before hydration does nothing: retry until the box opens.
+    await expect(async () => {
+        await page.getByRole('button', { name: /sign in|iniciar sesión|ingresar/i }).first().click();
+        await expect(page.getByTestId('otp-email-input')).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30000 });
 
     // Both ways in are on show from the start (Jon 2026-12-09): Google, then
     // the email field right below it — no reveal step.
@@ -133,7 +137,7 @@ test.describe('Email OTP login', () => {
         // aborts the goto. The nav sign-in button disappearing is the signal
         // that the reload rendered with a session. 30s: the first /api/auth
         // hit after a fresh boot pays next dev's on-demand route compile.
-        await expect(page.getByRole('button', { name: /sign in|iniciar sesión/i }))
+        await expect(page.getByRole('button', { name: /sign in|iniciar sesión|ingresar/i }))
             .toHaveCount(0, { timeout: 30000 });
 
         // A protected route now loads instead of bouncing home.
@@ -210,8 +214,21 @@ test.describe('Email OTP login', () => {
         await expect(page.getByTestId('otp-verify-btn')).toBeDisabled();
         // The 6th by keyboard auto-submits; the session is the proof.
         await page.getByTestId('otp-code-input').press(KNOWN_CODE[5]);
-        await expect(page.getByRole('button', { name: /sign in|iniciar sesión/i }))
+        await expect(page.getByRole('button', { name: /sign in|iniciar sesión|ingresar/i }))
             .toHaveCount(0, { timeout: 30000 });
+    });
+
+    test('on a short 320px screen the whole box is reachable and Google stays on one line', async ({ page }) => {
+        await openLoginModal(page);
+        // Instagram's bar or an open keyboard leave ~470px: the box (Google + the
+        // open email form) is taller than that. Narrow after opening (the header
+        // button moves at phone width).
+        await page.setViewportSize({ width: 320, height: 470 });
+        const close = page.getByRole('button', { name: /close|cerrar|fechar/i }).first();
+        await close.scrollIntoViewIfNeeded();
+        await expect(close).toBeInViewport();
+        const google = await page.getByRole('button', { name: /continue with google|continuar con google/i }).boundingBox();
+        expect(google!.height).toBeLessThan(60); // one line (two lines measured 74px)
     });
 
     test('the email field is as wide as the box (the whole address shows on a phone)', async ({ page }) => {
@@ -232,7 +249,7 @@ test.describe('Email OTP login', () => {
         // Room for one wait on the 60s per-email resend gap.
         test.setTimeout(150000);
         const email = `otp-e2e-${uid}-revoked@example.com`;
-        const signInButton = page.getByRole('button', { name: /sign in|iniciar sesión/i });
+        const signInButton = page.getByRole('button', { name: /sign in|iniciar sesión|ingresar/i });
 
         await openLoginModal(page);
         await requestCode(page, email);

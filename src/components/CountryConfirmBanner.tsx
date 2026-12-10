@@ -35,6 +35,9 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
     const [selectedCountry, setSelectedCountry] = useState('');
     const [userName, setUserName] = useState('');
     const [editingName, setEditingName] = useState(false);
+    // Focus the name only when the person tapped «edit»: opened for them (no name
+    // yet), autofocus would raise the keyboard over the terms and the confirm button.
+    const [focusName, setFocusName] = useState(false);
     const [termsChecked, setTermsChecked] = useState(false);
 
     // Always resolve the email: prefer server prop, fallback to client-side fetch
@@ -183,18 +186,21 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
     // Name editor section (shared between onboarding variants)
     const nameSection = (
         <div className="mb-5 pb-5 border-b border-stone-200">
-            <label className="block text-xs font-semibold text-stone-500 uppercase tracking-wider mb-2">
+            <label htmlFor="welcome-name" className="block text-xs font-semibold text-stone-500 uppercase tracking-wider mb-2">
                 {locale !== 'en' ? 'Tu nombre' : 'Your name'}
             </label>
             {editingName ? (
                 <div className="flex gap-2">
                     <input
+                        id="welcome-name"
                         type="text"
                         value={userName}
                         onChange={e => setUserName(e.target.value)}
                         maxLength={100}
-                        className="flex-1 px-3 py-2 text-sm rounded-lg"
-                        autoFocus
+                        autoComplete="name"
+                        // 16px on phones: iOS zooms into smaller inputs on focus.
+                        className="flex-1 px-3 py-2 text-base sm:text-sm rounded-lg"
+                        autoFocus={focusName}
                     />
                     <button
                         type="button"
@@ -207,7 +213,7 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
             ) : (
                 <button
                     type="button"
-                    onClick={() => setEditingName(true)}
+                    onClick={() => { setFocusName(true); setEditingName(true); }}
                     className="w-full flex items-center justify-between px-3 py-2.5 text-sm rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 transition-colors text-left group"
                 >
                     <span className="text-stone-800 font-medium truncate">
@@ -320,7 +326,7 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
                     <div className="text-center mb-6">
                         <span className="text-5xl block mb-4">{country.flag}</span>
                         <h2 className="text-xl font-semibold text-stone-800 tracking-tight">
-                            {locale !== 'en' ? '¡Bienvenido!' : 'Welcome!'}
+                            {locale !== 'en' ? '¡Te damos la bienvenida!' : 'Welcome!'}
                         </h2>
                         <p className="text-stone-500 text-sm mt-2">
                             {locale !== 'en'
@@ -372,7 +378,7 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
                 <div className="text-center mb-6">
                     <span className="text-5xl block mb-4">🌎</span>
                     <h2 className="text-xl font-semibold text-stone-800 tracking-tight">
-                        {locale !== 'en' ? '¡Bienvenido!' : 'Welcome!'}
+                        {locale !== 'en' ? '¡Te damos la bienvenida!' : 'Welcome!'}
                     </h2>
                     <p className="text-stone-500 text-sm mt-2">
                         {locale !== 'en'
