@@ -2,6 +2,13 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.30] - 2026-12-12
+
+### Fixed
+- CI: the D1 migration and contact backfill steps (staging and production) now name the Cloudflare account. The API
+  token can reach a second account, and wrangler refused to pick one ("More than one account available"), so
+  2.59.29's staging run stopped at migrations and nothing deployed. Every other Cloudflare step already set it.
+
 ## [2.59.29] - 2026-12-12
 
 ### Fixed (from the pre-release review of 2.59.25–26)
