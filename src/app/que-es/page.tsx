@@ -184,7 +184,7 @@ function Hero() {
     );
 }
 
-/** Rescue cards: how many animals each handed to the same person. */
+/** Rescuer cards: how many animals each handed to the same person. */
 const RESCUES = [
     { letter: 'A', animals: 1, key: 'why_r1' },
     { letter: 'B', animals: 2, key: 'why_r2' },
@@ -195,7 +195,7 @@ const WHY_DAYS = 60;
 const WHY_STEP_MS = 700;
 
 /**
- * The news cases in two seconds: each rescue lights up and adds what it saw to
+ * The news cases in two seconds: each rescuer lights up and adds what they saw to
  * one person's profile, then the system's real alert pill appears
  * («7 adopciones en 60 días» — the period alert fires from 5 in 90 days).
  */
