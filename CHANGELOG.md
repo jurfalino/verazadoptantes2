@@ -2,6 +2,23 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.31] - 2026-12-12
+
+### Added
+- **«Qué es BuenAdoptante» landing page at `/que-es`** — the glimpse page we share with newcomers: what it is
+  (the rescue community's adopter registry), why (an animated «7 adopciones en 60 días» across four rescues), privacy
+  (the same profile as you see it and as another rescuer sees it), how to start (a form clip), and a one-phone tour
+  of six features with short silent clips. Every action goes to the homepage («Empezar»). es/en/pt.
+  Spec: `docs/superpowers/specs/2026-12-12-landing-que-es-design.md`.
+- Its own link preview (`/images/landing/og.png`); in the sitemap; «Qué es BuenAdoptante» in the footer.
+- Clips are static files in `public/videos/landing/` (Pages CDN). The hero is Reel 01 for now; a purpose-made
+  silent clip replaces it before production.
+
+### Changed
+- The WhatsApp referral banner shares `/que-es` instead of `/funcionalidades` (which stays as the detailed page).
+- Service worker: never intercepts `/videos/` or byte-range requests (a 206 can't be cached; Safari stalls video
+  when a worker answers a Range request). No cache eviction needed.
+
 ## [2.59.30] - 2026-12-12
 
 ### Fixed

@@ -31,11 +31,11 @@ function loadFetchListener(): (event: unknown) => void {
 }
 
 /** True when the worker takes over the request (calls respondWith). */
-function intercepts(url: string, init: { method?: string; mode?: string } = {}): boolean {
+function intercepts(url: string, init: { method?: string; mode?: string; headers?: Record<string, string> } = {}): boolean {
     const listener = loadFetchListener();
     let took = false;
     listener({
-        request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'no-cors' },
+        request: { url, method: init.method ?? 'GET', mode: init.mode ?? 'no-cors', headers: new Headers(init.headers) },
         respondWith: () => { took = true; },
     });
     return took;
@@ -46,6 +46,12 @@ describe('service worker: what it intercepts', () => {
         expect(intercepts('https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.73.1/dist/browser/standalone.js')).toBe(false);
         expect(intercepts('https://static.cloudflareinsights.com/beacon.min.js/v4')).toBe(false);
         expect(intercepts('https://pub-123.r2.dev/photo.jpg')).toBe(false);
+    });
+
+    it('leaves videos and byte-range requests to the browser (/que-es clips; Safari stalls otherwise)', () => {
+        expect(intercepts(`${ORIGIN}/videos/landing/hero.mp4`)).toBe(false);
+        expect(intercepts(`${ORIGIN}/images/landing/og.png`, { headers: { range: 'bytes=0-' } })).toBe(false);
+        expect(intercepts(`${ORIGIN}/images/landing/og.png`)).toBe(true);
     });
 
     it('never caches the third-party API or its docs', () => {

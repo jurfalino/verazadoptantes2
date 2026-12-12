@@ -14,7 +14,7 @@ import packageJson from '../../package.json';
  *     but the in-app routes mirror that experience and stay footer-less.)
  *
  * Everything else on buenadoptante.org (homepage, adopter profile, my-*,
- * organizations, settings, guia, funcionalidades, privacy, terms, invite,
+ * organizations, settings, que-es, guia, funcionalidades, privacy, terms, invite,
  * form-results, etc.) gets the footer so privacy/terms/contact links and the
  * version string are reachable from every page.
  */
@@ -31,6 +31,10 @@ export default function Footer() {
     return (
         <footer className="mt-10 mb-6 px-4 text-center text-stone-500 text-sm space-y-2">
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+                <a href="/que-es" className="text-stone-500 hover:text-stone-600 underline underline-offset-2 transition-colors">
+                    {t('landing.footer_link')}
+                </a>
+                <span className="text-stone-300">·</span>
                 <a href={locale === 'en' ? '/guide' : '/guia'} className="text-stone-500 hover:text-stone-600 underline underline-offset-2 transition-colors">
                     {t('home.hero_guide')}
                 </a>
