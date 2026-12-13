@@ -24,9 +24,10 @@ export default function ReferralBanner() {
         localStorage.setItem('referral_banner_dismissed', Date.now().toString());
     };
 
-    // UTM-tagged: WhatsApp hides the referrer, so without these the invited
+    // /que-es is the glimpse page meant for newcomers (/funcionalidades is the
+    // detailed one). UTM-tagged: WhatsApp hides the referrer, so without these the invited
     // colleague's visit is indistinguishable from direct traffic.
-    const shareUrl = 'https://buenadoptante.org/funcionalidades?utm_source=whatsapp&utm_medium=referral&utm_campaign=invite';
+    const shareUrl = 'https://buenadoptante.org/que-es?utm_source=whatsapp&utm_medium=referral&utm_campaign=invite';
     const shareText = t('referral.message');
     const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
 

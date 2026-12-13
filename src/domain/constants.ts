@@ -112,3 +112,20 @@ export const APPLICATION_AUTO_ACTOR = 'application-auto';
 
 /** «Prefiere» life stage from an animal's estimated birth date (my call — no rule existed). */
 export const LIFE_STAGE_YEARS = { PUPPY_UNDER: 1, SENIOR_FROM: 8 } as const;
+
+/**
+ * Why a code was refused, carried to the client as the Auth.js
+ * `CredentialsSignin.code` (it lands in the redirect URL, so it must never
+ * say anything about the account). A wrong guess keeps Auth.js's default
+ * `credentials` code. Shared by auth.config.ts and EmailOtpForm (lives here, not in
+ * lib/otp, so the client form doesn't bundle the server request context).
+ */
+export const OTP_SIGNIN_CODES = {
+    /** The newest unused code for this email is past OTP_TTL_MS. (No code at all
+     *  stays the generic `credentials`, so this never reveals who asked for one.) */
+    expired: 'otp_expired',
+    /** OTP_MAX_ATTEMPTS wrong guesses — the code is retired. */
+    exhausted: 'otp_exhausted',
+    /** OTP_EMAIL_HOURLY_GUESSES spent across this email's codes — wait, a new code won't help yet. */
+    locked: 'otp_locked',
+} as const;

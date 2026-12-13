@@ -82,6 +82,11 @@ self.addEventListener('fetch', (event) => {
     // (Supersedes the earlier r2.dev / cloudflarestorage.com exception.)
     if (url.origin !== self.location.origin) return;
 
+    // Videos and any byte-range request go straight to the network: a 206
+    // can't be stored in Cache Storage, and Safari stalls playback when a
+    // worker answers a Range request itself (the /que-es clips).
+    if (url.pathname.startsWith('/videos/') || request.headers.has('range')) return;
+
     // The third-party API and its docs are never cached: responses depend on
     // the caller's key, and the docs page carries its own CSP.
     if (url.pathname.startsWith('/api/v1/')) return;

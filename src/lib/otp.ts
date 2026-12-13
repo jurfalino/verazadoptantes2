@@ -26,6 +26,10 @@ export const OTP_MAX_ATTEMPTS = 5; // failed verifies before the code is retired
 export const OTP_MIN_GAP_MS = 60_000; // min gap between sends per email
 export const OTP_HOURLY_MAX = 10; // sends per email per hour
 export const OTP_IP_HOURLY_MAX = 15; // sends per IP per hour
+// Verify attempts per email per hour ACROSS codes. OTP_MAX_ATTEMPTS alone is
+// per code, and a new code every minute gave ~50 guesses/hour at one inbox.
+// 10 = two codes' worth of typos for a real person.
+export const OTP_EMAIL_HOURLY_GUESSES = 10;
 
 // Deliberately minimal: real validation is the code arriving in the inbox.
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

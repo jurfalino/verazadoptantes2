@@ -9,7 +9,7 @@
  * question with the unsaved settings, plus when it shows up (previewInfo).
  */
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import {
     FORM_STEP_GROUPS, FORM_STEP_IDS, LOCKED_FORM_STEPS, DERIVED_FORM_STEPS, VARIANT_FORM_STEPS, DEFAULT_OFF_FORM_STEPS, SPECIES_ONLY_STEPS,
@@ -125,11 +125,14 @@ export default function FormStepsEditor({ hidden, onChange, conflicts = {}, upda
 
     const label = (id: string) => t(OWN_LABEL_KEYS[id] ?? `petshield.fields.${settingKeyQuestion(id)}`);
     /**
-     * A row's label as shown: may break after a slash. «castración/esterilización» is
+     * A row's label as shown: may break after a slash (<wbr>, so copied text has no
+     * hidden character). «castración/esterilización» is
      * one word to the browser (no break after «/»), too wide for a 320px phone, and
      * pushed the switch off the screen.
      */
-    const rowLabel = (id: string) => label(id).replace(/\//g, '/\u200B');
+    const rowLabel = (id: string) => label(id).split('/').map((part, i) => (
+        <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>
+    ));
     /** Row labels shrink (and break a word that still doesn't fit) instead of pushing «Ver» and the switch out. */
     const LABEL_FIT = 'min-w-0 break-words';
     /**

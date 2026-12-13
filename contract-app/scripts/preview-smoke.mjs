@@ -158,7 +158,12 @@ async function lastHeight(query, height, grow = 0) {
     try {
         const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'es-AR' })
         const page = await context.newPage()
-        await page.setContent('<!doctype html><body style="height:9000px"></body>')
+        // The parent must be a site the preview allows to frame it (frame-ancestors in
+        // public/_headers): a blank page is refused on a deployed host, which would fail
+        // this case for the wrong reason. Served by the test itself, never fetched.
+        const parent = 'http://localhost:3000/__preview-smoke-parent'
+        await page.route(parent, (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="height:9000px"></body>' }))
+        await page.goto(parent)
         const heights = await page.evaluate(async (src) => {
             const got = []
             const f = document.createElement('iframe')

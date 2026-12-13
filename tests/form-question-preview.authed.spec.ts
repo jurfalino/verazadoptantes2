@@ -122,6 +122,14 @@ test.describe('form question preview («Ver»)', () => {
         await expect(frame.getByRole('status')).toHaveCount(0);
         await expect.poll(look).toBe('shown:800px');
         await expect(frame.locator('iframe')).toHaveCount(1);
+
+        // Back to the first setting (A→B→A): it loads afresh behind the current screen,
+        // never as a new frame shown before it has drawn.
+        await page.getByTestId('way-petExperience-new').click();
+        await expect.poll(look, { intervals: [50] }).toBe('loading:800px');
+        await expect(frame.locator('iframe')).toHaveCount(2);
+        await expect(frame.locator('iframe:not(.invisible)')).toHaveCount(1);
+        await expect.poll(look).toBe('shown:800px');
     });
 
     test('a form app with no screen for the question ends in an error code, not a blank', async ({ page }) => {

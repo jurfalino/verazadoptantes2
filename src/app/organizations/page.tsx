@@ -187,7 +187,7 @@ export default function OrganizationsPage() {
                                     onChange={(e) => setNewName(e.target.value)}
                                     placeholder={t('organizations.name_placeholder')}
                                     className={CREATE_INPUT}
-                            data-testid="org-create-name"
+                                    data-testid="org-create-name"
                                     maxLength={100}
                                     autoFocus
                                     onKeyDown={(e) => {
@@ -199,7 +199,7 @@ export default function OrganizationsPage() {
                                     onClick={handleCreate}
                                     disabled={creating || !newName.trim()}
                                     className={CREATE_BUTTON}
-                            data-testid="org-create-submit"
+                                    data-testid="org-create-submit"
                                 >
                                     {creating ? '...' : t('organizations.create')}
                                 </button>

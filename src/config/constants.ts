@@ -75,6 +75,8 @@ export const HOME_POSTS_WINDOW_DAYS = 30;
  * Set to 10 years — effectively "never expire".
  */
 export const SESSION_MAX_AGE_SECONDS = 315_360_000;
+/** How often a signed-in person is re-checked against the adopter-login gate (src/lib/sessionGate.ts). */
+export const ADOPTER_GATE_RECHECK_MS = 30 * 60_000;
 
 // ── Legal ────────────────────────────────────────────────────────
 /**

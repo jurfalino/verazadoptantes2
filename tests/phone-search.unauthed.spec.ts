@@ -8,6 +8,6 @@ test('a logged-out phone search asks to sign in instead of searching', async ({ 
     const box = page.locator('input#search');
     await box.fill('+54 9 11 6585 1333');
     await box.press('Enter');
-    await expect(page.getByText(/iniciar sesión para buscar|sign in to search|log in to search/i)).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText(/iniciar sesión para buscar|ingresá con tu cuenta para buscar|sign in to search|log in to search/i)).toBeVisible({ timeout: 30000 });
     await expect(page.locator('[data-walkthrough="results"] a[href^="/adopter/"]')).toHaveCount(0);
 });

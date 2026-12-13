@@ -21,7 +21,7 @@ const UA = {
 async function openLoginModal(page: Page) {
     await page.goto('/');
     await dismissCountryBanner(page);
-    await page.getByRole('button', { name: /sign in|iniciar sesión/i }).first().click();
+    await page.getByRole('button', { name: /sign in|iniciar sesión|ingresar/i }).first().click();
 }
 
 /** Records whether the app tried to send the browser to Google. */
@@ -69,13 +69,16 @@ test.describe('In-app browser sign-in', () => {
     test.describe('Instagram on iPhone', () => {
         test.use({ userAgent: UA.instagramIos });
 
-        test('leads with the email code, Google still offered', async ({ page }) => {
+        test('leads with the email code; Google is a small fallback link, not a second big button', async ({ page }) => {
             await openLoginModal(page);
             await expect(page.getByTestId('login-email-first')).toBeVisible({ timeout: 15000 });
             // The sign-in message itself: since 2.59.21 the home's install card also names Instagram on an iPhone.
-            await expect(page.getByText(/signing in from Instagram|Desde Instagram, Google no deja/i)).toBeVisible();
+            await expect(page.getByText(/From Instagram, Google|Desde Instagram, Google/i)).toBeVisible();
             await expect(page.getByTestId('otp-email-input')).toBeVisible();
-            await expect(page.getByRole('button', { name: /continue with google|continuar con google/i })).toBeVisible();
+            // Still reachable (it does work in-app sometimes), named after the way out: Safari.
+            await expect(page.getByTestId('login-google-fallback')).toContainText(/Safari/);
+            await expect(page.getByTestId('login-google-fallback').getByRole('button')).toBeVisible();
+            await expect(page.getByRole('button', { name: /continue with google|continuar con google/i })).toHaveCount(0);
             await expect(page.getByTestId('otp-reveal-btn')).toHaveCount(0);
         });
     });

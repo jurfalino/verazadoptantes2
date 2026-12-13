@@ -2,6 +2,113 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.32] - 2026-12-12
+
+### Changed
+- **/que-es hero video: its own 18-second clip** instead of Reel 01. Silent, one caption per point of the page —
+  «El registro de adoptantes de la comunidad rescatista» (a search for «Juan»), «¿Adoptó en varios rescatistas? Lo
+  ves enseguida.» (the «4 adopciones en 20 días» alert), «Sus datos de contacto, protegidos» (the masked phone and
+  address), «Compartí tu formulario: quien responde queda anotado» (the home's share-form window) — then the logo.
+  Recorded on the current UI with the guided tour's fictional «Juan» profiles. 0.8 MB (was 1.2 MB).
+- The hero's sound button is gone (the new clip has no audio), and the video's screen-reader label describes it.
+- Reduced motion: no /que-es clip starts by itself (hero, form, tour); the posters show with the player's own
+  controls, and the tour no longer auto-advances.
+- Copy: «rescatista», not «rescate», in the «why» section (es/en/pt).
+
+## [2.59.31] - 2026-12-12
+
+### Added
+- **«Qué es BuenAdoptante» landing page at `/que-es`** — the glimpse page we share with newcomers: what it is
+  (the rescue community's adopter registry), why (an animated «7 adopciones en 60 días» across four rescues), privacy
+  (the same profile as you see it and as another rescuer sees it), how to start (a form clip), and a one-phone tour
+  of six features with short silent clips. Every action goes to the homepage («Empezar»). es/en/pt.
+  Spec: `docs/superpowers/specs/2026-12-12-landing-que-es-design.md`.
+- Its own link preview (`/images/landing/og.png`); in the sitemap; «Qué es BuenAdoptante» in the footer.
+- Clips are static files in `public/videos/landing/` (Pages CDN). The hero is Reel 01 for now; a purpose-made
+  silent clip replaces it before production.
+
+### Changed
+- The WhatsApp referral banner shares `/que-es` instead of `/funcionalidades` (which stays as the detailed page).
+- Service worker: never intercepts `/videos/` or byte-range requests (a 206 can't be cached; Safari stalls video
+  when a worker answers a Range request). No cache eviction needed.
+
+## [2.59.30] - 2026-12-12
+
+### Fixed
+- CI: the D1 migration and contact backfill steps (staging and production) now name the Cloudflare account. The API
+  token can reach a second account, and wrangler refused to pick one ("More than one account available"), so
+  2.59.29's staging run stopped at migrations and nothing deployed. Every other Cloudflare step already set it.
+
+## [2.59.29] - 2026-12-12
+
+### Fixed (from the pre-release review of 2.59.25–26)
+- Form question preview: going back to a setting already seen (e.g. «Opciones» → «Texto libre» → «Opciones»)
+  blanked the preview again for a second or more — that setting was remembered as already drawn, so its new frame
+  showed before drawing. Now only the screen that drew is remembered: the earlier setting loads behind the current
+  screen like any other change, and one that failed earlier gets another try. The e2e covers A→B→A.
+- Form editor: the break allowed after «/» («castración/esterilización») is a `<wbr>`, so copied text carries no
+  hidden character.
+
+## [2.59.28] - 2026-12-10
+
+Sign-in, after the EM + UX/UI review of 2.59.27 and Jon's copy calls.
+
+### Changed
+- One verb for signing in, in Spanish: «Ingresar» on buttons, «Ingresá…» in sentences (was Entrar / Iniciar
+  sesión / Ingresar / Entrá). Box title «Ingresá o creá tu cuenta»; «Ingresá para continuar» when a page needs an
+  account; «Te mandamos un código…» (was «Te enviaremos»).
+- In Instagram/Facebook on an iPhone (or after a failed hand-off to Chrome), Google is a small link —
+  «¿Preferís Google? Abrí esta página en Safari o probá acá igual» — instead of a second big button under the
+  message that it usually doesn't work there. The message says «muchas veces no funciona» (it sometimes does).
+  es/en/pt.
+- Email placeholder «tu@email.com» (was «vet@clinica.com»). The welcome says «¡Te damos la bienvenida!».
+- /auth-error after a Google failure: «No pudiste ingresar con Google», with «Ingresar con Google» and the email
+  code; the body no longer mentions an expired link or cookies.
+
+### Fixed
+- On short screens (320px, Instagram's bar, an open keyboard) the sign-in box couldn't scroll and its top and ✕
+  were out of reach; it scrolls now. «Continuar con Google» no longer wraps to two lines at 320px.
+- The welcome no longer opens the keyboard over the terms and «Sí, estoy en…» when it asks a code user for their
+  name; the name field is 16px (no iOS zoom) and labelled.
+- «O ingresá con tu email» is grey, not link-teal (it isn't tappable). The email field and the ✕ have accessible
+  names; the ✕ is a 44px target.
+- The adopter-login gate matched an email inside a longer address («ana@gmail.com» in «mariana@gmail.com»); now
+  only whole addresses match. It mattered more since 2.59.27 re-checks every signed-in person.
+
+## [2.59.27] - 2026-12-09
+
+Sign-in, after a CX review (production logs, a signed-out phone walk, market practice) and Jon's decisions.
+
+### Changed
+- The sign-in box shows both ways in from the start: «Continuar con Google», and the email code right below it
+  (it hid behind «O ingresá con tu email ▾»). Title «Entrá o creá tu cuenta» / «Si es tu primera vez, la creamos
+  al instante.» — «Crear mi cuenta» on /funcionalidades no longer lands on «Iniciar Sesión». es/en/pt.
+- The email field sits full width above «Enviarme un código» (it was ~110px on a phone: no way to spot a typo).
+- The code signs in on its 6th digit (pasted or autofilled codes need no tap); the box is locked while it checks.
+
+### Fixed
+- New rescuers' first screen was «Actualizamos nuestros Términos»: the welcome (name, terms, country) only showed
+  when no country was detected, and the IP always fills it. Never accepting terms now means new
+  (`src/domain/onboarding.ts`) — so they get «¡Bienvenido!» and then the guided tour, as designed. Email-code
+  sign-ins arrive without a name; the welcome now opens the name field instead of showing «Sin nombre».
+- When Google sign-in fails (/auth-error «No pudimos iniciar tu sesión»), the page also offers the email code.
+- Code refusals say what happened: «Ese código ya venció», «Demasiados intentos con ese código», or — out of
+  guesses for the hour — «Demasiados intentos. Probá de nuevo en un rato.». No code at all stays the generic
+  message, so nothing reveals who asked for one.
+- A blocked adopter signing in by email code saw «Código incorrecto» forever; they now get the same neutral page
+  as a Google sign-in.
+
+### Security
+- Flagged adopters already signed in are cut off: the adopter-login gate re-runs every 30 min per signed-in person
+  (in the background, one run per interval), and a «blocked» verdict ends the session on the next page. A sign-in
+  the gate lets through clears it. Admins are never affected. Migration 0111 adds `user_profiles.gate_checked_at`
+  and `gate_blocked`. Tabs from builds before this one (forwarded via the deploy map) are not gated until those
+  builds leave the map.
+- Email codes: at most 10 guesses per email per hour across codes (per-code only, new codes reset the budget —
+  ~50 guesses/hour). Also stops sending codes that couldn't be used.
+- Google sign-in requires Google's `email_verified`: accounts merge by email, and an unconfirmed non-Gmail
+  address must not open its owner's account. Refused sign-ins land on the recovery page with the email code.
+
 ## [2.59.26] - 2026-12-09
 
 ### Fixed

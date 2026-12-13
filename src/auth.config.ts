@@ -1,4 +1,5 @@
 import type { NextAuthConfig } from "next-auth"
+import { CredentialsSignin } from "next-auth"
 import Google from "next-auth/providers/google"
 import Credentials from "next-auth/providers/credentials"
 import { eq } from "drizzle-orm"
@@ -7,12 +8,15 @@ import { logAudit, ensureUserProfile } from "@/lib/audit"
 import { isAdminAsync } from "@/config/admins"
 import { checkAdopterLoginGate } from "@/lib/adopterLoginGate"
 import { recordBlockedLogin } from "@/lib/blockedLoginRecorder"
+import { resetSessionGate } from "@/lib/sessionGate"
+import { signInEmailConfirmed } from "@/domain/signInIdentity"
 import { getDb } from "@/lib/db"
 import { users } from "@/db/schema"
 import { getFeatureFlag } from "@/config/features"
 import { maskEmail } from "@/lib/dates"
-import { normalizeOtpEmail, hashOtpCode, resolveAuthSecret } from "@/lib/otp"
-import { findActiveOtp, tryConsumeAttempt, retireOtp, consumeOtp } from "@/lib/otpStore"
+import { normalizeOtpEmail, hashOtpCode, resolveAuthSecret, OTP_EMAIL_HOURLY_GUESSES } from "@/lib/otp"
+import { OTP_SIGNIN_CODES } from "@/domain/constants"
+import { findActiveOtp, tryConsumeAttempt, retireOtp, consumeOtp, recentAttemptTotal } from "@/lib/otpStore"
 
 // Bump this number and deploy to force all users to re-authenticate.
 // Exported so auth.ts can use the same value.
@@ -21,6 +25,14 @@ import { findActiveOtp, tryConsumeAttempt, retireOtp, consumeOtp } from "@/lib/o
 // sign-ins. Bump manually if/when the gate's posture changes and we want
 // to re-run it across the current user base.
 export const REQUIRED_SESSION_VERSION = 3;
+
+/** A refused email code that tells the form why (see OTP_SIGNIN_CODES). */
+class OtpRefused extends CredentialsSignin {
+    constructor(code: string) {
+        super();
+        this.code = code;
+    }
+}
 
 export const authConfig = {
     providers: [
@@ -90,7 +102,18 @@ export const authConfig = {
 
                     const now = new Date();
                     const active = await findActiveOtp(db, email);
-                    if (!active || active.expiresAt.getTime() < now.getTime()) return null;
+                    // No live code at all → the generic refusal, so a prober
+                    // can't tell whether someone recently asked for one.
+                    if (!active) return null;
+                    if (active.expiresAt.getTime() < now.getTime()) throw new OtpRefused(OTP_SIGNIN_CODES.expired);
+
+                    // Per-email guess budget across codes (per-code alone let
+                    // fresh codes reset it). Checked before spending an attempt.
+                    const hourAgo = new Date(now.getTime() - 60 * 60_000);
+                    if (await recentAttemptTotal(db, email, hourAgo) >= OTP_EMAIL_HOURLY_GUESSES) {
+                        logger.warn('email-otp: hourly guess budget spent', { email: maskEmail(email) });
+                        throw new OtpRefused(OTP_SIGNIN_CODES.locked);
+                    }
 
                     // Count the attempt BEFORE comparing — a wrong guess must
                     // spend budget even if the caller races parallel requests.
@@ -99,7 +122,7 @@ export const authConfig = {
                     // findActiveOtp.
                     if (!await tryConsumeAttempt(db, active.id)) {
                         await retireOtp(db, active.id, now);
-                        return null;
+                        throw new OtpRefused(OTP_SIGNIN_CODES.exhausted);
                     }
 
                     const hash = await hashOtpCode(code, resolveAuthSecret());
@@ -120,6 +143,8 @@ export const authConfig = {
                         .limit(1);
                     return { id: existing[0]?.id ?? crypto.randomUUID(), email };
                 } catch (e) {
+                    // A refused code is an answer for the form, not a failure.
+                    if (e instanceof OtpRefused) throw e;
                     logger.error('email-otp authorize failed', e, { email: maskEmail(email) });
                     return null;
                 }
@@ -136,7 +161,14 @@ export const authConfig = {
             }
             return true;
         },
-        signIn: async ({ user, account }) => {
+        signIn: async ({ user, account, profile }) => {
+            // Accounts merge by email, so a Google address Google hasn't
+            // confirmed must not sign in (src/domain/signInIdentity.ts). The
+            // recovery page offers the email code, which proves the inbox.
+            if (!signInEmailConfirmed(account?.provider, profile)) {
+                logger.warn('Google sign-in refused: email not confirmed by Google', { email: user.email ? maskEmail(user.email) : null });
+                return '/auth-error?error=Verification';
+            }
             // Adopter-login gate (v2.14.9-14): if the signing-in email matches
             // an adopter profile shown as 1★ or with a period alert, reject
             // the session. Admins are always allowed (bootstrap list); the
@@ -172,6 +204,14 @@ export const authConfig = {
                     // posture as the gate itself.
                     logger.warn('adopter-login gate threw, failing open', { email, error: e instanceof Error ? e.message : String(e) });
                 }
+            }
+
+            // Let through now → clear any old live-session block (someone
+            // unflagged since), or the jwt callback would sign them straight out.
+            if (email) {
+                await resetSessionGate(email, new Date()).catch((e) => {
+                    logger.warn('sessionGate: reset at sign-in failed', { email, error: e instanceof Error ? e.message : String(e) });
+                });
             }
 
             logger.info('User signed in', {

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { startGoogleSignIn } from '@/lib/googleSignIn';
-import { resolveErrorId } from '@/lib/clientErrorReporter';
+import { resolveErrorId, reportClientError } from '@/lib/clientErrorReporter';
 import { handledAsStale } from '@/lib/errorMessage';
+import { useLanguage } from '@/context/LanguageContext';
+import EmailOtpForm from '@/components/EmailOtpForm';
 
 /**
  * Recovery UI for LEGITIMATE auth failures (as opposed to the adopter-login
@@ -23,6 +25,26 @@ import { handledAsStale } from '@/lib/errorMessage';
 export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: string }) {
     const [loading, setLoading] = useState(false);
     const [errorId, setErrorId] = useState<string | null>(null);
+    // Google just failed (often a dropped cookie on Android, or an in-app
+    // browser), so offer the way in that doesn't depend on it.
+    const [emailOtpEnabled, setEmailOtpEnabled] = useState(false);
+    const { t } = useLanguage();
+
+    useEffect(() => {
+        fetch('/api/config')
+            .then(res => res.json())
+            .then((data) => {
+                const cfg = data as { config?: Record<string, string> };
+                setEmailOtpEnabled(cfg.config?.ENABLE_EMAIL_OTP === 'true');
+            })
+            .catch((e) => {
+                reportClientError({
+                    level: 'warn',
+                    message: `auth-error config fetch failed: ${e instanceof Error ? e.message : String(e)}`,
+                    source: 'AuthErrorRecovery.config',
+                });
+            });
+    }, []);
 
     const retry = async () => {
         setLoading(true);
@@ -49,24 +71,33 @@ export default function AuthErrorRecovery({ returnTo = '/' }: { returnTo?: strin
                     </svg>
                 </div>
                 <h1 className="text-xl font-semibold text-stone-900 mb-2">
-                    No pudimos iniciar tu sesión
+                    No pudiste ingresar con Google
                 </h1>
                 <p className="text-stone-600 text-sm leading-relaxed mb-6">
-                    Puede que el enlace de acceso haya expirado. Volvé a intentarlo —
-                    normalmente se resuelve al reintentar. Si sigue fallando, probá desde
-                    tu navegador principal (no dentro de otra app) o borrá las cookies del sitio.
+                    Volvé a intentarlo: casi siempre se resuelve al reintentar. Si sigue
+                    fallando, ingresá con un código que te mandamos por email.
                 </p>
                 <button
                     onClick={retry}
                     disabled={loading}
                     className="inline-flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60 transition-colors"
                 >
-                    {loading ? 'Redirigiendo…' : 'Iniciar sesión con Google'}
+                    {loading ? 'Redirigiendo…' : 'Ingresar con Google'}
                 </button>
                 {errorId && (
                     <p className="mt-2 text-xs text-rose-600" role="alert">
                         No pudimos abrir Google. Probá de nuevo. (Código: {errorId})
                     </p>
+                )}
+                {emailOtpEnabled && (
+                    <div className="mt-6 text-left" data-testid="auth-error-email-otp">
+                        <div className="flex items-center gap-3 mb-3">
+                            <div className="flex-1 h-px bg-stone-200" />
+                            <span className="text-xs font-medium text-stone-500">{t('login.email_label')}</span>
+                            <div className="flex-1 h-px bg-stone-200" />
+                        </div>
+                        <EmailOtpForm redirectPath={returnTo} />
+                    </div>
                 )}
                 <Link href="/" className="block mt-3 text-sm text-stone-500 hover:text-stone-700">
                     Volver al inicio
