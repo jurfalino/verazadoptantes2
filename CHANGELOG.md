@@ -2,6 +2,14 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.33] - 2026-12-13
+
+### Fixed
+- /que-es tab title reads «Qué es BuenAdoptante» (was «… | BuenAdoptante» twice over).
+- /que-es hero video plays only while on screen (it kept looping after you scrolled past), and never starts before
+  the page knows the visitor's reduced-motion setting (the server-side `autoplay` could move it for a moment).
+- /que-es «why» section: screen readers hear the final count once instead of every step of the animation.
+
 ## [2.59.32] - 2026-12-12
 
 ### Changed

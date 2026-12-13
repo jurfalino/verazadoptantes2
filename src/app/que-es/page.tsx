@@ -77,8 +77,12 @@ function useOnScreen(ref: RefObject<Element | null>, threshold = 0.4) {
     return on;
 }
 
+/**
+ * The user's reduced-motion setting: null until known (it can only be read after
+ * hydration), so nothing starts moving before we know it is allowed to.
+ */
 function usePrefersReducedMotion() {
-    const [reduce, setReduce] = useState(false);
+    const [reduce, setReduce] = useState<boolean | null>(null);
     useEffect(() => {
         const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
         setReduce(mq.matches);
@@ -109,8 +113,8 @@ function OnScreenVideo({ name, label }: { name: string; label: string }) {
     useEffect(() => {
         const v = ref.current;
         if (!v) return;
-        if (on && !reduce) v.play().catch(() => { /* autoplay refused: the poster stays, nothing to report */ });
-        else if (!on || reduce) v.pause();
+        if (on && reduce === false) v.play().catch(() => { /* autoplay refused: the poster stays, nothing to report */ });
+        else v.pause();
     }, [on, reduce]);
     return (
         <video
@@ -122,7 +126,7 @@ function OnScreenVideo({ name, label }: { name: string; label: string }) {
             loop
             playsInline
             preload="none"
-            controls={reduce}
+            controls={reduce === true}
             aria-label={label}
         />
     );
@@ -140,9 +144,16 @@ function Cta({ position }: { position: 'hero' | 'close' }) {
 function Hero() {
     const { t } = useLanguage();
     const ref = useRef<HTMLVideoElement>(null);
-    // Reduced motion: no autoplay (the media query is only known after hydration, so pause it then).
+    // Plays only while on screen and once we know motion is allowed — no `autoPlay`
+    // attribute, which would start it before hydration even under reduced motion.
+    const on = useOnScreen(ref, 0.25);
     const reduce = usePrefersReducedMotion();
-    useEffect(() => { if (reduce) ref.current?.pause(); }, [reduce]);
+    useEffect(() => {
+        const v = ref.current;
+        if (!v) return;
+        if (on && reduce === false) v.play().catch(() => { /* autoplay refused: the poster stays, nothing to report */ });
+        else v.pause();
+    }, [on, reduce]);
     return (
         <header className="max-w-6xl mx-auto px-4 pt-12 pb-16 md:pt-24 md:pb-24 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div className="max-w-xl">
@@ -159,8 +170,7 @@ function Hero() {
                     className="absolute inset-0 w-full h-full object-cover"
                     src={`${VIDEO}/hero.mp4`}
                     poster={`${VIDEO}/hero.jpg`}
-                    autoPlay={!reduce}
-                    controls={reduce}
+                    controls={reduce === true}
                     muted
                     loop
                     playsInline
@@ -208,8 +218,8 @@ function Why() {
     }, [reduce]);
 
     useEffect(() => {
-        if (on && !played.current) { played.current = true; play(); }
-    }, [on, play]);
+        if (on && reduce !== null && !played.current) { played.current = true; play(); }
+    }, [on, reduce, play]);
     useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
     const lit = Math.min(step, RESCUES.length);
@@ -247,8 +257,12 @@ function Why() {
                             <span className={`${ICON_BOX} font-bold`} aria-hidden>JP</span>
                             <div>
                                 <p className="font-bold text-stone-900">Juan Pérez</p>
-                                <p className="text-sm text-stone-600 tabular-nums" aria-live="polite">
+                                {/* The count climbs visually; screen readers get the end state once, not every step. */}
+                                <p className="text-sm text-stone-600 tabular-nums" aria-hidden>
                                     {t('landing.why_counts').replace('{adoptions}', String(adoptions)).replace('{rescues}', String(lit))}
+                                </p>
+                                <p className="sr-only">
+                                    {t('landing.why_counts').replace('{adoptions}', String(total)).replace('{rescues}', String(RESCUES.length))}
                                 </p>
                             </div>
                         </div>
@@ -379,7 +393,7 @@ function Tour() {
     useEffect(() => {
         const v = video.current;
         if (!v) return;
-        if (on && !reduce) v.play().catch(() => { /* autoplay refused: the poster stays */ });
+        if (on && reduce === false) v.play().catch(() => { /* autoplay refused: the poster stays */ });
         else v.pause();
     }, [on, cur, reduce]);
 
@@ -456,7 +470,7 @@ function Tour() {
                         muted
                         playsInline
                         preload="none"
-                        controls={reduce}
+                        controls={reduce === true}
                         onTimeUpdate={e => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }}
                         onEnded={() => { if (reduce) return; setCur(c => (c + 1) % TOUR.length); setProgress(0); }}
                     />

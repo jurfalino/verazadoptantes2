@@ -46,6 +46,21 @@ test.describe('que-es landing', () => {
         await expect.poll(() => hero.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
     });
 
+    test('the hero plays on screen and pauses once scrolled away', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.goto('/que-es');
+        const hero = page.getByTestId('landing-hero-video');
+        await expect(hero).not.toHaveAttribute('autoplay', /.*/);
+        await expect.poll(() => hero.evaluate((v: HTMLVideoElement) => v.paused), { timeout: 15000 }).toBe(false);
+        await page.getByTestId('landing-cta-close').scrollIntoViewIfNeeded();
+        await expect.poll(() => hero.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    });
+
+    test('the tab title is not doubled', async ({ page }) => {
+        await page.goto('/que-es');
+        await expect(page).toHaveTitle('Qué es BuenAdoptante');
+    });
+
     test('no horizontal scroll on a phone', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto('/que-es');
