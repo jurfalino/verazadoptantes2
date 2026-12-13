@@ -15,7 +15,8 @@ const SHARE_IMAGE = {
 };
 
 export const metadata: Metadata = {
-    title: SHARE_TITLE,
+    // absolute: the root template would make the tab «Qué es BuenAdoptante | BuenAdoptante».
+    title: { absolute: SHARE_TITLE },
     description: SHARE_DESCRIPTION,
     openGraph: {
         title: SHARE_TITLE,
