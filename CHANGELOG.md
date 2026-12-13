@@ -2,6 +2,17 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.32] - 2026-12-12
+
+### Changed
+- **/que-es hero video: its own 18-second clip** instead of Reel 01. Silent, one caption per point of the page —
+  «El registro de adoptantes de la comunidad rescatista» (a search for «Juan»), «¿Adoptó en varios rescatistas? Lo
+  ves enseguida.» (the «4 adopciones en 20 días» alert), «Sus datos de contacto, protegidos» (the masked phone and
+  address), «Compartí tu formulario: quien responde queda anotado» (the home's share-form window) — then the logo.
+  Recorded on the current UI with the guided tour's fictional «Juan» profiles. 0.8 MB (was 1.2 MB).
+- The hero's sound button is gone (the new clip has no audio), and the video's screen-reader label describes it.
+- Copy: «rescatista», not «rescate», in the «why» section (es/en/pt).
+
 ## [2.59.31] - 2026-12-12
 
 ### Added

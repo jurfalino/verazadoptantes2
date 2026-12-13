@@ -13,8 +13,10 @@ import { AlertPill } from '@/components/AlertPill';
  * action goes to the homepage. /funcionalidades stays as the detailed page.
  * Design: docs/superpowers/specs/2026-12-12-landing-que-es-design.md.
  *
- * Videos are static files on the Pages CDN (public/videos/landing/), cut from
- * the reels with their captions burned in, so they read with the sound off.
+ * Videos are static files on the Pages CDN (public/videos/landing/), all silent
+ * with captions burned in. The hero is its own clip (brand/social/landing-hero:
+ * search → repeat-adopter alert → protected contact → share the form); the tour
+ * clips are cut from the reels.
  * Only the hero loads up front; the rest load and play only while on screen.
  * The people and contact details shown are fictional.
  *
@@ -58,8 +60,6 @@ const ICONS = {
     mail: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
     pin: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z',
     arrowDown: 'M12 5v14m0 0l-6-6m6 6l6-6',
-    soundOff: 'M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6',
-    soundOn: 'M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14',
     padlockOpen: 'M5 11h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2zm2 0V7a5 5 0 019.9-1',
     padlockClosed: 'M5 11h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2zm2 0V7a5 5 0 0110 0v4',
 } as const;
@@ -134,19 +134,6 @@ function Cta({ position }: { position: 'hero' | 'close' }) {
 
 function Hero() {
     const { t } = useLanguage();
-    const ref = useRef<HTMLVideoElement>(null);
-    const [muted, setMuted] = useState(true);
-    const toggleSound = () => {
-        const v = ref.current;
-        if (!v) return;
-        v.muted = !v.muted;
-        if (!v.muted) {
-            v.currentTime = 0;
-            v.play().catch(() => { /* the user can press play on the poster */ });
-        }
-        setMuted(v.muted);
-        posthogTrack('landing_sound_toggled', { on: !v.muted });
-    };
     return (
         <header className="max-w-6xl mx-auto px-4 pt-12 pb-16 md:pt-24 md:pb-24 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div className="max-w-xl">
@@ -158,7 +145,6 @@ function Hero() {
             </div>
             <Phone className="lp-rise mx-auto w-full max-w-[300px]">
                 <video
-                    ref={ref}
                     data-testid="landing-hero-video"
                     className="absolute inset-0 w-full h-full object-cover"
                     src={`${VIDEO}/hero.mp4`}
@@ -170,15 +156,6 @@ function Hero() {
                     preload="metadata"
                     aria-label={t('landing.hero_video_label')}
                 />
-                <button
-                    type="button"
-                    onClick={toggleSound}
-                    aria-label={muted ? t('landing.sound_on') : t('landing.sound_off')}
-                    aria-pressed={!muted}
-                    className={`absolute right-4 bottom-4 w-11 h-11 rounded-full bg-black/60 text-white flex items-center justify-center ${FOCUS}`}
-                >
-                    <Icon d={muted ? ICONS.soundOff : ICONS.soundOn} strokeWidth={2} />
-                </button>
             </Phone>
         </header>
     );
