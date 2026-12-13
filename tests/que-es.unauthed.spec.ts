@@ -38,6 +38,14 @@ test.describe('que-es landing', () => {
         expect(res.ok()).toBe(true);
     });
 
+    test('with reduced motion the hero does not play by itself and shows controls', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/que-es');
+        const hero = page.getByTestId('landing-hero-video');
+        await expect(hero).toHaveAttribute('controls', '');
+        await expect.poll(() => hero.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    });
+
     test('no horizontal scroll on a phone', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto('/que-es');

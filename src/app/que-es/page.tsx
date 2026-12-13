@@ -20,8 +20,8 @@ import { AlertPill } from '@/components/AlertPill';
  * Only the hero loads up front; the rest load and play only while on screen.
  * The people and contact details shown are fictional.
  *
- * Theme-safe classes only (globals.css remaps the palette); the video overlay
- * controls are white-on-black on purpose, over the video, in both themes.
+ * Theme-safe classes only (globals.css remaps the palette). Reduced motion: no
+ * clip starts by itself, the posters show with the player's own controls.
  */
 
 const VIDEO = '/videos/landing';
@@ -98,16 +98,20 @@ function Phone({ children, className = '' }: { children: ReactNode; className?: 
     );
 }
 
-/** A silent looping clip that loads and plays only while on screen. */
+/**
+ * A silent looping clip that loads and plays only while on screen. With reduced
+ * motion it never starts by itself: the poster shows, with the player's controls.
+ */
 function OnScreenVideo({ name, label }: { name: string; label: string }) {
     const ref = useRef<HTMLVideoElement>(null);
     const on = useOnScreen(ref);
+    const reduce = usePrefersReducedMotion();
     useEffect(() => {
         const v = ref.current;
         if (!v) return;
-        if (on) v.play().catch(() => { /* autoplay refused: the poster stays, nothing to report */ });
-        else v.pause();
-    }, [on]);
+        if (on && !reduce) v.play().catch(() => { /* autoplay refused: the poster stays, nothing to report */ });
+        else if (!on || reduce) v.pause();
+    }, [on, reduce]);
     return (
         <video
             ref={ref}
@@ -118,6 +122,7 @@ function OnScreenVideo({ name, label }: { name: string; label: string }) {
             loop
             playsInline
             preload="none"
+            controls={reduce}
             aria-label={label}
         />
     );
@@ -134,6 +139,10 @@ function Cta({ position }: { position: 'hero' | 'close' }) {
 
 function Hero() {
     const { t } = useLanguage();
+    const ref = useRef<HTMLVideoElement>(null);
+    // Reduced motion: no autoplay (the media query is only known after hydration, so pause it then).
+    const reduce = usePrefersReducedMotion();
+    useEffect(() => { if (reduce) ref.current?.pause(); }, [reduce]);
     return (
         <header className="max-w-6xl mx-auto px-4 pt-12 pb-16 md:pt-24 md:pb-24 grid lg:grid-cols-[1.1fr_0.9fr] gap-12 lg:gap-16 items-center">
             <div className="max-w-xl">
@@ -145,11 +154,13 @@ function Hero() {
             </div>
             <Phone className="lp-rise mx-auto w-full max-w-[300px]">
                 <video
+                    ref={ref}
                     data-testid="landing-hero-video"
                     className="absolute inset-0 w-full h-full object-cover"
                     src={`${VIDEO}/hero.mp4`}
                     poster={`${VIDEO}/hero.jpg`}
-                    autoPlay
+                    autoPlay={!reduce}
+                    controls={reduce}
                     muted
                     loop
                     playsInline
@@ -368,9 +379,9 @@ function Tour() {
     useEffect(() => {
         const v = video.current;
         if (!v) return;
-        if (on) v.play().catch(() => { /* autoplay refused: the poster stays */ });
+        if (on && !reduce) v.play().catch(() => { /* autoplay refused: the poster stays */ });
         else v.pause();
-    }, [on, cur]);
+    }, [on, cur, reduce]);
 
     // Keep the selected chip in view inside the strip (never scrolls the page).
     useEffect(() => {
@@ -445,8 +456,9 @@ function Tour() {
                         muted
                         playsInline
                         preload="none"
+                        controls={reduce}
                         onTimeUpdate={e => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }}
-                        onEnded={() => { setCur(c => (c + 1) % TOUR.length); setProgress(0); }}
+                        onEnded={() => { if (reduce) return; setCur(c => (c + 1) % TOUR.length); setProgress(0); }}
                     />
                 </Phone>
             </div>

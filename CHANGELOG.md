@@ -11,6 +11,8 @@ All notable changes to BuenAdoptante are documented here.
   address), «Compartí tu formulario: quien responde queda anotado» (the home's share-form window) — then the logo.
   Recorded on the current UI with the guided tour's fictional «Juan» profiles. 0.8 MB (was 1.2 MB).
 - The hero's sound button is gone (the new clip has no audio), and the video's screen-reader label describes it.
+- Reduced motion: no /que-es clip starts by itself (hero, form, tour); the posters show with the player's own
+  controls, and the tour no longer auto-advances.
 - Copy: «rescatista», not «rescate», in the «why» section (es/en/pt).
 
 ## [2.59.31] - 2026-12-12
