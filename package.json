@@ -1,6 +1,6 @@
 {
   "name": "buenadoptante",
-  "version": "2.59.34",
+  "version": "2.59.35",
   "private": true,
   "scripts": {
     "dev": "set NODE_OPTIONS=--max-old-space-size=2048 --expose-gc&& next dev",

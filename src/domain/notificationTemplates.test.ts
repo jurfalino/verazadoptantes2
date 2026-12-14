@@ -301,3 +301,24 @@ describe('profile identity notices (households as profiles, Task 3)', () => {
         expect(r({ address: '1' }, 'pt')!.body).toBe('Ana adicionou um endereço de entrega ao adotante.');
     });
 });
+
+describe('api_limit_reached — the admins\' daily-limit notice', () => {
+    const base = { keyName: 'Catpuccino adopciones', ownerEmail: 'dev@example.com', limit: '1000' };
+    it('says which limit, with the number in the reader\'s format, and the reset in UTC and Argentina time', () => {
+        const es = renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'exact' } }, 'es');
+        expect(es?.title).toBe('«Catpuccino adopciones» llegó a su límite diario de la API');
+        expect(es?.body).toContain('1.000 búsquedas exactas');
+        expect(es?.body).toContain('00:00 UTC (21:00 en Argentina)');
+        expect(es?.body).toContain('dev@example.com');
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'fuzzy' } }, 'en')?.body).toContain('1,000 approximate searches');
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'calls' } }, 'pt')?.body).toContain('1.000 chamadas');
+    });
+    it('only the call ceiling says every call is refused', () => {
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'exact' } }, 'es')?.body).not.toContain('toda llamada');
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'calls' } }, 'es')?.body).toContain('toda llamada');
+    });
+    it('an unknown kind or a non-number limit does not render', () => {
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'other' } }, 'es')).toBeNull();
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'exact', limit: 'lots' } }, 'es')).toBeNull();
+    });
+});

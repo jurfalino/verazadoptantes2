@@ -2,6 +2,15 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.35] - 2026-12-14
+
+### Fixed (independent review of 2.59.34)
+- API limit alert: a fuzzy-cap alert is no longer hidden by a busy exact-cap morning on the same key.
+- A refusal at 23:59:59 UTC can no longer send a false alert for the next day (which then blocked the real one).
+- A second limit alert within 10 minutes (another key, or the call ceiling after a cap) is emailed too.
+- The alert's id is a short hash: clicking the email marks it read, and it never carries the admin's address.
+- Wording: only the call ceiling says «every call is refused»; a search cap says which searches are refused.
+
 ## [2.59.34] - 2026-12-14
 
 ### Added

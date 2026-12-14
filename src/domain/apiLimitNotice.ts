@@ -44,9 +44,12 @@ export function utcDay(now: Date = new Date()): string {
 }
 
 /**
- * The notification's id: one per recipient, key, UTC day and limit. Written
- * with ifAbsent, so a second call of the same burst writes (and emails) nothing.
+ * What the notification's id is a hash of: one per recipient, key, UTC day and
+ * limit. Written with ifAbsent, so a second call of the same burst writes (and
+ * emails) nothing. Hashed by the caller (src/lib/api/limitNotice.ts) because the
+ * id travels in the email's link, which only takes `[A-Za-z0-9_-]{1,64}` and must
+ * never carry an address (src/domain/notificationTracking.ts).
  */
-export function limitNoticeId(keyId: string, day: string, kind: LimitKind, recipient: string): string {
-    return `apilimit:${keyId}:${day}:${kind}:${recipient.trim().toLowerCase()}`;
+export function limitNoticeSeed(keyId: string, day: string, kind: LimitKind, recipient: string): string {
+    return `api-limit:${keyId}|${day}|${kind}|${recipient.trim().toLowerCase()}`;
 }

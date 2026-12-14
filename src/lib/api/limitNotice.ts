@@ -7,14 +7,24 @@
  * Admins only for now. Whether the key's owner (the partner) is told too is
  * an open product decision.
  */
-import { and, count, eq, gte } from 'drizzle-orm';
+import { and, count, eq, gte, lt } from 'drizzle-orm';
 import { apiRequests } from '@/db/schema';
 import { logger } from '@/lib/logger';
-import { limitKindOf, limitNoticeId, shouldTryLimitNotice, utcDay, type LimitRefusalCode } from '@/domain/apiLimitNotice';
+import { limitKindOf, limitNoticeSeed, shouldTryLimitNotice, utcDay, type LimitKind, type LimitRefusalCode } from '@/domain/apiLimitNotice';
 import { startOfUtcDay } from './handler';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any;
+
+/** `apl-` + 32 hex: fits the email link's id shape and carries no address (as profileAdditionNotices' `pca-`). */
+export async function limitNoticeId(keyId: string, day: string, kind: LimitKind, recipient: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(limitNoticeSeed(keyId, day, kind, recipient)));
+    return `apl-${[...new Uint8Array(digest).slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function nextUtcDay(t: Date): Date {
+    return new Date(startOfUtcDay(t).getTime() + 86_400_000);
+}
 
 export async function noticeLimitReached(db: Db, opts: {
     key: { id: string; name: string; ownerEmail: string };
@@ -22,14 +32,19 @@ export async function noticeLimitReached(db: Db, opts: {
     mode: string | null | undefined;
     /** The limit the refusal hit (its number, as the 429 said it). */
     limit: number;
+    /** When the call was refused: the day is ITS day, not the day this background task runs (a 23:59:59 refusal). */
+    refusedAt: Date;
     requestId: string;
 }): Promise<void> {
     const { key, code, requestId } = opts;
     const kind = limitKindOf(code, opts.mode);
     try {
         // Cheap filter first: deep into the day's refusals, the notice went out already.
+        // Per limit: exact and fuzzy share daily_cap_reached, so a busy exact morning must not hide the fuzzy notice.
+        const sameMode = code === 'daily_cap_reached' ? [eq(apiRequests.mode, kind)] : [];
         const row = await db.select({ n: count() }).from(apiRequests).where(and(
-            eq(apiRequests.keyId, key.id), eq(apiRequests.errorCode, code), gte(apiRequests.createdAt, startOfUtcDay()),
+            eq(apiRequests.keyId, key.id), eq(apiRequests.errorCode, code), ...sameMode,
+            gte(apiRequests.createdAt, startOfUtcDay(opts.refusedAt)), lt(apiRequests.createdAt, nextUtcDay(opts.refusedAt)),
         )).get() as { n: number } | undefined;
         if (!shouldTryLimitNotice(Number(row?.n ?? 0))) return;
 
@@ -42,10 +57,10 @@ export async function noticeLimitReached(db: Db, opts: {
             key: 'api_limit_reached',
             params: { keyName: key.name, ownerEmail: key.ownerEmail, kind, limit: String(opts.limit) },
         });
-        const day = utcDay();
+        const day = utcDay(opts.refusedAt);
         // ifAbsent + a fixed id: the other calls of the same burst write (and email) nothing.
-        const written = await Promise.all([...admins].map(email => createNotification({
-            id: limitNoticeId(key.id, day, kind, email),
+        const written = await Promise.all([...admins].map(async email => createNotification({
+            id: await limitNoticeId(key.id, day, kind, email),
             ifAbsent: true,
             userId: email,
             type: 'api_limit_reached',

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isLimitRefusal, limitKindOf, limitNoticeId, NOTICE_CHECK_WINDOW, shouldTryLimitNotice, utcDay } from './apiLimitNotice';
+import { isLimitRefusal, limitKindOf, limitNoticeSeed, NOTICE_CHECK_WINDOW, shouldTryLimitNotice, utcDay } from './apiLimitNotice';
 
 describe('apiLimitNotice — when a key that hit a daily limit tells the admins', () => {
     it('only a 429 for a daily limit counts', () => {
@@ -33,11 +33,11 @@ describe('apiLimitNotice — when a key that hit a daily limit tells the admins'
     });
 
     it('one id per recipient, key, day and limit — so a burst writes it once', () => {
-        const a = limitNoticeId('k1', '2026-12-14', 'exact', 'Admin@Example.com');
-        expect(a).toBe(limitNoticeId('k1', '2026-12-14', 'exact', ' admin@example.com '));
-        expect(a).not.toBe(limitNoticeId('k1', '2026-12-14', 'calls', 'admin@example.com'));
-        expect(a).not.toBe(limitNoticeId('k1', '2026-12-15', 'exact', 'admin@example.com'));
-        expect(a).not.toBe(limitNoticeId('k2', '2026-12-14', 'exact', 'admin@example.com'));
-        expect(a).not.toBe(limitNoticeId('k1', '2026-12-14', 'exact', 'other@example.com'));
+        const a = limitNoticeSeed('k1', '2026-12-14', 'exact', 'Admin@Example.com');
+        expect(a).toBe(limitNoticeSeed('k1', '2026-12-14', 'exact', ' admin@example.com '));
+        expect(a).not.toBe(limitNoticeSeed('k1', '2026-12-14', 'calls', 'admin@example.com'));
+        expect(a).not.toBe(limitNoticeSeed('k1', '2026-12-15', 'exact', 'admin@example.com'));
+        expect(a).not.toBe(limitNoticeSeed('k2', '2026-12-14', 'exact', 'admin@example.com'));
+        expect(a).not.toBe(limitNoticeSeed('k1', '2026-12-14', 'exact', 'other@example.com'));
     });
 });

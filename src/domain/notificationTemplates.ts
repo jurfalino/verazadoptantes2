@@ -859,29 +859,29 @@ const API_LIMIT_WORDS: Record<NotificationLocale, {
     es: {
         title: key => `«${key}» llegó a su límite diario de la API`,
         what: {
-            exact: n => `Ya hizo las ${n} búsquedas exactas que tiene por día.`,
-            fuzzy: n => `Ya hizo las ${n} búsquedas aproximadas que tiene por día.`,
-            calls: n => `Ya hizo las ${n} llamadas que tiene por día, contando las rechazadas: suele ser un programa que reintenta sin parar.`,
+            exact: n => `Llegó al límite de ${n} búsquedas exactas por día: hasta las 00:00 UTC (21:00 en Argentina) se rechazan y no se guardan.`,
+            fuzzy: n => `Llegó al límite de ${n} búsquedas aproximadas por día: hasta las 00:00 UTC (21:00 en Argentina) se rechazan.`,
+            calls: n => `Hizo las ${n} llamadas por día que tiene, contando las rechazadas (suele ser un programa que reintenta sin parar): hasta las 00:00 UTC (21:00 en Argentina) se rechaza toda llamada y no se guarda nada.`,
         },
-        rest: owner => `Hasta las 00:00 UTC (21:00 en Argentina) cada llamada se rechaza y no se guarda nada. Clave de ${owner}. Si el uso es real, subí el límite en Admin → API → Claves.`,
+        rest: owner => `Clave de ${owner}. Si el uso es real, subí el límite en Admin → API → Claves.`,
     },
     en: {
         title: key => `“${key}” reached its daily API limit`,
         what: {
-            exact: n => `It has made the ${n} exact searches it has per day.`,
-            fuzzy: n => `It has made the ${n} approximate searches it has per day.`,
-            calls: n => `It has made the ${n} calls it has per day, refused ones included: usually a program retrying without stopping.`,
+            exact: n => `It reached its limit of ${n} exact searches per day: until 00:00 UTC (21:00 in Argentina) they are refused and not saved.`,
+            fuzzy: n => `It reached its limit of ${n} approximate searches per day: until 00:00 UTC (21:00 in Argentina) they are refused.`,
+            calls: n => `It made the ${n} calls it has per day, refused ones included (usually a program retrying without stopping): until 00:00 UTC (21:00 in Argentina) every call is refused and nothing is saved.`,
         },
-        rest: owner => `Until 00:00 UTC (21:00 in Argentina) every call is refused and nothing is saved. Key owned by ${owner}. If the use is real, raise the limit in Admin → API → Keys.`,
+        rest: owner => `Key owned by ${owner}. If the use is real, raise the limit in Admin → API → Keys.`,
     },
     pt: {
         title: key => `“${key}” atingiu o limite diário da API`,
         what: {
-            exact: n => `Já fez as ${n} buscas exatas que tem por dia.`,
-            fuzzy: n => `Já fez as ${n} buscas aproximadas que tem por dia.`,
-            calls: n => `Já fez as ${n} chamadas que tem por dia, contando as recusadas: costuma ser um programa que tenta de novo sem parar.`,
+            exact: n => `Atingiu o limite de ${n} buscas exatas por dia: até 00:00 UTC (21:00 na Argentina) elas são recusadas e não são salvas.`,
+            fuzzy: n => `Atingiu o limite de ${n} buscas aproximadas por dia: até 00:00 UTC (21:00 na Argentina) elas são recusadas.`,
+            calls: n => `Fez as ${n} chamadas que tem por dia, contando as recusadas (costuma ser um programa que tenta de novo sem parar): até 00:00 UTC (21:00 na Argentina) toda chamada é recusada e nada é salvo.`,
         },
-        rest: owner => `Até 00:00 UTC (21:00 na Argentina) cada chamada é recusada e nada é salvo. Chave de ${owner}. Se o uso é real, aumente o limite em Admin → API → Chaves.`,
+        rest: owner => `Chave de ${owner}. Se o uso é real, aumente o limite em Admin → API → Chaves.`,
     },
 };
 

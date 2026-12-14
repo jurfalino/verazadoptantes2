@@ -628,11 +628,12 @@ async function answerApiCall(
     // A daily limit refused this call: the admins hear about it once that day (2026-12-14).
     const refusalCode = status >= 400 ? (body.error as { code?: string } | undefined)?.code : null;
     if (isLimitRefusal(status, refusalCode)) {
+        const refusedAt = new Date();
         await runAfterResponse('api.limitNotice', async () => {
             // Imported here: limitNotice reads startOfUtcDay from this module.
             const { noticeLimitReached } = await import('./limitNotice');
             await noticeLimitReached(db, {
-                key, code: refusalCode, mode: ctx.log.mode, limit: refusedLimit(key, refusalCode, ctx.log.mode, ctx.caps), requestId,
+                key, code: refusalCode, mode: ctx.log.mode, limit: refusedLimit(key, refusalCode, ctx.log.mode, ctx.caps), refusedAt, requestId,
             });
         }, { requestId, keyId: key.id });
     }

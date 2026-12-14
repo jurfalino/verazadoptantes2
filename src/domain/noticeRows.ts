@@ -159,7 +159,8 @@ export function noticeEmailVerdict(n: { type: string; metadata?: Record<string, 
  * contract is emailed, Jon 2026-11-12 — a clear one must not swallow one with
  * possible duplicates minutes later).
  */
-const NEVER_THROTTLED_TYPES: readonly string[] = ['merge_request', 'same_person_question', 'pair_message', 'profile_renamed', 'contract_result'];
+// api_limit_reached: each one is a different key or limit, and its fixed id already caps it at 3 per key a day.
+const NEVER_THROTTLED_TYPES: readonly string[] = ['merge_request', 'same_person_question', 'pair_message', 'profile_renamed', 'contract_result', 'api_limit_reached'];
 
 /**
  * What a recently emailed notification must share for this one to be throttled
