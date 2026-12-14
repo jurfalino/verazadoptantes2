@@ -6,7 +6,7 @@
 import { and, desc, eq, gte, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { apiKeys, apiRequests, users } from '@/db/schema';
 import { logger } from '@/lib/logger';
-import { startOfUtcDay } from './handler';
+import { callCeilingFor, startOfUtcDay } from './handler';
 import { environmentForHost, generateSecret, keyPrefixOf, sha256Hex } from './keys';
 import { API_SCOPES, type ApiScope } from './schemas';
 
@@ -23,6 +23,18 @@ export interface KeyView {
     selfService: boolean;
     /** When import mode ends (ISO), or null when it is off. */
     importModeUntil: string | null;
+    /**
+     * Today (UTC day, the day the limits count): every call against the
+     * calls-of-any-kind ceiling, the calls a daily limit refused, and when the
+     * first of those came — so "this key hit its limit" is visible (2026-12-14).
+     */
+    today: KeyToday;
+}
+
+export interface KeyToday {
+    calls: number; callCeiling: number;
+    capRefusals: number; ceilingRefusals: number;
+    firstRefusedAt: string | null;
 }
 
 export const STATS_DAYS = 30;
@@ -51,7 +63,7 @@ export async function listKeys(db: Db, ownerEmail: string | null): Promise<KeyVi
     // last 30 days, instead of three queries per key.
     const since = new Date(Date.now() - STATS_DAYS * 86_400_000);
     const own = ownerEmail ? [eq(apiRequests.ownerEmail, ownerEmail)] : [];
-    const [today, stats] = await Promise.all([
+    const [today, stats, calls] = await Promise.all([
         db.select({ keyId: apiRequests.keyId, mode: apiRequests.mode, n: sql<number>`count(*)` }).from(apiRequests).where(and(
             ...own, eq(apiRequests.endpoint, 'search'), gte(apiRequests.createdAt, startOfUtcDay()), lt(apiRequests.httpStatus, 400),
             or(isNull(apiRequests.outcome), ne(apiRequests.outcome, 'replayed')),
@@ -65,7 +77,17 @@ export async function listKeys(db: Db, ownerEmail: string | null): Promise<KeyVi
             ...own, eq(apiRequests.endpoint, 'search'), eq(apiRequests.httpStatus, 200),
             isNotNull(apiRequests.recordId), eq(apiRequests.dryRun, 0), gte(apiRequests.createdAt, since),
         )).groupBy(apiRequests.keyId).all() as Promise<Array<{ keyId: string; activities: number; voided: number }>>,
+        // Every call today, and the ones a daily limit refused (created_at is epoch seconds).
+        db.select({
+            keyId: apiRequests.keyId,
+            calls: sql<number>`count(*)`,
+            capRefusals: sql<number>`sum(case when ${apiRequests.errorCode} = 'daily_cap_reached' then 1 else 0 end)`,
+            ceilingRefusals: sql<number>`sum(case when ${apiRequests.errorCode} = 'daily_call_ceiling_reached' then 1 else 0 end)`,
+            firstRefusedAt: sql<number | null>`min(case when ${apiRequests.errorCode} in ('daily_cap_reached', 'daily_call_ceiling_reached') then ${apiRequests.createdAt} end)`,
+        }).from(apiRequests).where(and(...own, gte(apiRequests.createdAt, startOfUtcDay())))
+            .groupBy(apiRequests.keyId).all() as Promise<Array<{ keyId: string; calls: number; capRefusals: number | null; ceilingRefusals: number | null; firstRefusedAt: number | null }>>,
     ]);
+    const callsToday = new Map(calls.map(r => [r.keyId, r]));
     const used = new Map<string, { exact: number; fuzzy: number }>();
     for (const r of today) {
         const u = used.get(r.keyId) ?? { exact: 0, fuzzy: 0 };
@@ -82,7 +104,16 @@ export async function listKeys(db: Db, ownerEmail: string | null): Promise<KeyVi
         // Created by the rescuer at /developers (not issued by an admin to someone else).
         selfService: k.createdBy === k.ownerEmail,
         importModeUntil: k.importMode > Math.floor(Date.now() / 1000) ? new Date(k.importMode * 1000).toISOString() : null,
+        today: keyToday(callsToday.get(k.id), callCeilingFor(k)),
     }));
+}
+
+function keyToday(r: { calls: number; capRefusals: number | null; ceilingRefusals: number | null; firstRefusedAt: number | null } | undefined, callCeiling: number): KeyToday {
+    return {
+        calls: Number(r?.calls ?? 0), callCeiling,
+        capRefusals: Number(r?.capRefusals ?? 0), ceilingRefusals: Number(r?.ceilingRefusals ?? 0),
+        firstRefusedAt: r?.firstRefusedAt ? new Date(Number(r.firstRefusedAt) * 1000).toISOString() : null,
+    };
 }
 
 function parseJson<T>(json: string | null, fallback: T, what: string, id: string): T {

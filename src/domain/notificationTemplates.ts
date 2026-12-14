@@ -71,6 +71,8 @@ export interface NotificationTemplateParams {
     api_record: { personName: string; context: string; keyName: string; outcome: string; contactsAdded?: string };
     /** Admin-only: keeps the requester's email, as today. */
     api_access_requested: { requesterEmail: string; tool: string };
+    /** Admin-only. `kind`: exact | fuzzy | calls (src/domain/apiLimitNotice.ts); `limit`: the daily limit it reached. */
+    api_limit_reached: { keyName: string; ownerEmail: string; kind: string; limit: string };
     /** `dispute`: '1' when the requester asks the admins after the owner rejected the pair (D49; admins only). */
     merge_request: { requesterName: string; dispute?: string } & MergeSides;
     /** `byAdmin`: '1' when an admin answered (then `actorName` is not shown). */
@@ -537,6 +539,12 @@ const TEMPLATES: { [K in NotificationTemplateKey]: TemplateDef<NotificationTempl
         en: p => ({ title: 'API access request', body: `${p.requesterEmail} asked for API access (${p.tool}). Their key already works with the starting limit; approve it to raise it.` }),
         pt: p => ({ title: 'Pedido de acesso à API', body: `${p.requesterEmail} pediu acesso à API (${p.tool}). A chave já funciona com o limite inicial; aprove para aumentá-lo.` }),
     },
+    api_limit_reached: {
+        required: ['keyName', 'ownerEmail', 'kind', 'limit'],
+        es: p => apiLimitReached(p, 'es'),
+        en: p => apiLimitReached(p, 'en'),
+        pt: p => apiLimitReached(p, 'pt'),
+    },
     merge_request: {
         required: ['requesterName', 'survivorName', 'absorbedName'],
         es: p => p.dispute === '1'
@@ -837,6 +845,53 @@ function formTeammate(p: NotificationTemplateParams['form_submission_teammate'],
         ? `${p.submitterName} completó el formulario de adopción compartido por ${p.sharedByName}.`
         : FORM_WORDS[l].sharedBy(p.submitterName, p.sharedByName);
     return { title, body };
+}
+
+/**
+ * A key ran into a daily limit. The reset is said in UTC AND Argentina time:
+ * on 2026-12-14 «00:00 UTC» made a refused Sunday evening look like Monday.
+ */
+const API_LIMIT_WORDS: Record<NotificationLocale, {
+    title: (key: string) => string;
+    what: Record<string, (n: string) => string>;
+    rest: (owner: string) => string;
+}> = {
+    es: {
+        title: key => `«${key}» llegó a su límite diario de la API`,
+        what: {
+            exact: n => `Ya hizo las ${n} búsquedas exactas que tiene por día.`,
+            fuzzy: n => `Ya hizo las ${n} búsquedas aproximadas que tiene por día.`,
+            calls: n => `Ya hizo las ${n} llamadas que tiene por día, contando las rechazadas: suele ser un programa que reintenta sin parar.`,
+        },
+        rest: owner => `Hasta las 00:00 UTC (21:00 en Argentina) cada llamada se rechaza y no se guarda nada. Clave de ${owner}. Si el uso es real, subí el límite en Admin → API → Claves.`,
+    },
+    en: {
+        title: key => `“${key}” reached its daily API limit`,
+        what: {
+            exact: n => `It has made the ${n} exact searches it has per day.`,
+            fuzzy: n => `It has made the ${n} approximate searches it has per day.`,
+            calls: n => `It has made the ${n} calls it has per day, refused ones included: usually a program retrying without stopping.`,
+        },
+        rest: owner => `Until 00:00 UTC (21:00 in Argentina) every call is refused and nothing is saved. Key owned by ${owner}. If the use is real, raise the limit in Admin → API → Keys.`,
+    },
+    pt: {
+        title: key => `“${key}” atingiu o limite diário da API`,
+        what: {
+            exact: n => `Já fez as ${n} buscas exatas que tem por dia.`,
+            fuzzy: n => `Já fez as ${n} buscas aproximadas que tem por dia.`,
+            calls: n => `Já fez as ${n} chamadas que tem por dia, contando as recusadas: costuma ser um programa que tenta de novo sem parar.`,
+        },
+        rest: owner => `Até 00:00 UTC (21:00 na Argentina) cada chamada é recusada e nada é salvo. Chave de ${owner}. Se o uso é real, aumente o limite em Admin → API → Chaves.`,
+    },
+};
+
+function apiLimitReached(p: NotificationTemplateParams['api_limit_reached'], l: NotificationLocale): NotificationText | null {
+    const w = API_LIMIT_WORDS[l];
+    const what = Object.hasOwn(w.what, p.kind) ? w.what[p.kind] : null;
+    const n = count(p.limit);
+    if (!what || n === null) return null;
+    const locale = l === 'es' ? 'es-AR' : l === 'pt' ? 'pt-BR' : 'en-US';
+    return { title: w.title(p.keyName), body: `${what(n.toLocaleString(locale))} ${w.rest(p.ownerEmail)}` };
 }
 
 function apiAccess(

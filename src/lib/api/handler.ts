@@ -17,6 +17,7 @@ import { bearerSecret, environmentForHost, findActiveKey, importModeOn, IMPORT_C
 import { keyAccess, PENDING_APPROVAL_CAPS, withPendingCaps, type KeyAccess } from './access';
 import { withCors } from './cors';
 import type { ApiErrorCode, ApiScope } from './schemas';
+import { isLimitRefusal } from '@/domain/apiLimitNotice';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Db = any;
@@ -266,8 +267,25 @@ export async function callsToday(db: Db, keyId: string): Promise<number> {
         .where(and(eq(apiRequests.keyId, keyId), gte(apiRequests.createdAt, startOfUtcDay()))).get();
     return row?.n ?? 0;
 }
+/** The calls-of-any-kind ceiling that applies to this key today. */
+export function callCeilingFor(key: ApiKeyRow): number {
+    return importModeOn(key) ? IMPORT_CALL_CEILING : callCeilingOf(key);
+}
+
+/**
+ * The number a limit refusal hit, as its 429 says it: the call ceiling, the
+ * key's own search cap, or — when the key still had room — the person's limit
+ * across all their keys (enforceDailyCap's second check).
+ */
+export function refusedLimit(key: ApiKeyRow, code: 'daily_cap_reached' | 'daily_call_ceiling_reached', mode: string | null | undefined, caps: ApiCallContext['caps']): number {
+    if (code === 'daily_call_ceiling_reached') return callCeilingFor(key);
+    const keyCap = mode === 'fuzzy' ? key.dailyCapFuzzy : key.dailyCapExact;
+    if (caps && caps.mode === mode && caps.byKey < keyCap) return Math.max(caps.personCap, keyCap);
+    return keyCap;
+}
+
 async function enforceCallCeiling(db: Db, key: ApiKeyRow) {
-    const ceiling = importModeOn(key) ? IMPORT_CALL_CEILING : callCeilingOf(key);
+    const ceiling = callCeilingFor(key);
     if (await callsToday(db, key.id) >= ceiling) {
         throw new ApiError(429, 'daily_call_ceiling_reached', `this key made ${ceiling} calls today (of any kind), its daily ceiling; resets at 00:00 UTC`, retryAfterMidnight());
     }
@@ -606,6 +624,18 @@ async function answerApiCall(
         profileCreated: !!ctx.log.profileCreated, degraded: ctx.log.degraded ?? 0,
         durationMs: Date.now() - startedAt, ...client,
     });
+
+    // A daily limit refused this call: the admins hear about it once that day (2026-12-14).
+    const refusalCode = status >= 400 ? (body.error as { code?: string } | undefined)?.code : null;
+    if (isLimitRefusal(status, refusalCode)) {
+        await runAfterResponse('api.limitNotice', async () => {
+            // Imported here: limitNotice reads startOfUtcDay from this module.
+            const { noticeLimitReached } = await import('./limitNotice');
+            await noticeLimitReached(db, {
+                key, code: refusalCode, mode: ctx.log.mode, limit: refusedLimit(key, refusalCode, ctx.log.mode, ctx.caps), requestId,
+            });
+        }, { requestId, keyId: key.id });
+    }
 
     await runAfterResponse('api.touchKey', async () => {
         await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, key.id));

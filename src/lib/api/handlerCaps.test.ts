@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { remainingFrom } from './handler';
+import { refusedLimit, remainingFrom } from './handler';
+import type { ApiKeyRow } from './keys';
 
 describe('remainingFrom — RateLimit headers from the counts read before the call', () => {
     it('counts this call when it ran', () => {
@@ -45,5 +46,21 @@ describe('clientInfoOf — who sent a call (never the IP)', () => {
         expect(c.userAgent).toHaveLength(200);
         expect(c).toMatchObject({ cfRay: 'abc-EZE', country: 'AR' });
         expect(JSON.stringify(c)).not.toContain('1.2.3.4');
+    });
+});
+
+describe('refusedLimit — the number the admins\' limit notice reports', () => {
+    const key = { dailyCapExact: 150, dailyCapFuzzy: 70, importMode: 0 } as unknown as ApiKeyRow;
+    it('the key\'s own cap when the key used it up (Catpuccino, 2026-12-13)', () => {
+        expect(refusedLimit(key, 'daily_cap_reached', 'exact', { mode: 'exact', byKey: 150, byPerson: 150, personCap: 150 })).toBe(150);
+        expect(refusedLimit(key, 'daily_cap_reached', 'fuzzy', { mode: 'fuzzy', byKey: 70, byPerson: 70, personCap: 70 })).toBe(70);
+    });
+    it('the person\'s limit when the key still had room (their other keys used it)', () => {
+        expect(refusedLimit(key, 'daily_cap_reached', 'exact', { mode: 'exact', byKey: 10, byPerson: 1000, personCap: 1000 })).toBe(1000);
+    });
+    it('the call ceiling: the floor of 1000, or twice the caps when higher', () => {
+        expect(refusedLimit(key, 'daily_call_ceiling_reached', null, undefined)).toBe(1000);
+        const big = { dailyCapExact: 1000, dailyCapFuzzy: 70, importMode: 0 } as unknown as ApiKeyRow;
+        expect(refusedLimit(big, 'daily_call_ceiling_reached', null, undefined)).toBe(2140);
     });
 });

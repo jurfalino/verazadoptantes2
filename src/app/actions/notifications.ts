@@ -397,6 +397,43 @@ export async function resolveDisplayNames(emails: string[]): Promise<Map<string,
 }
 
 /**
+ * Every admin's email: the bootstrap list plus role='admin' in user_profiles.
+ * A failed DB read falls back to the bootstrap list, logged. `context` is for
+ * that log line only.
+ */
+export async function adminRecipientEmails(context: Record<string, unknown> = {}): Promise<Set<string>> {
+    const adminEmails = new Set<string>();
+
+    // Import bootstrap admin list from single source of truth
+    const { BOOTSTRAP_ADMIN_EMAILS } = await import('@/config/admins');
+    for (const email of BOOTSTRAP_ADMIN_EMAILS) {
+        adminEmails.add(email);
+    }
+
+    // DB-based admins via raw D1 query (user_profiles is not in Drizzle schema)
+    try {
+        const { getRequestContext } = await import('@/lib/requestContext');
+        const { env } = getRequestContext();
+        if (env?.DB) {
+            const rows = await env.DB.prepare(
+                `SELECT u.email FROM user_profiles up
+                 INNER JOIN user u ON u.id = up.user_id
+                 WHERE up.role = 'admin'`
+            ).all<{ email: string }>();
+            for (const row of rows.results || []) {
+                adminEmails.add(row.email);
+            }
+        }
+    } catch (e) {
+        logger.warn('notifyAdmins: failed to fetch DB admins, falling back to bootstrap list', {
+            ...context,
+            error: e instanceof Error ? e.message : String(e),
+        });
+    }
+    return adminEmails;
+}
+
+/**
  * Notify all admin users (bootstrap admins + role='admin' in user_profiles).
  * Excludes the actor who triggered the event.
  */
@@ -415,35 +452,7 @@ export async function notifyAdmins(opts: {
     bellOnly?: boolean;
 }): Promise<void> {
     try {
-        const adminEmails = new Set<string>();
-
-        // Import bootstrap admin list from single source of truth
-        const { BOOTSTRAP_ADMIN_EMAILS } = await import('@/config/admins');
-        for (const email of BOOTSTRAP_ADMIN_EMAILS) {
-            adminEmails.add(email);
-        }
-
-        // DB-based admins via raw D1 query (user_profiles is not in Drizzle schema)
-        try {
-            const { getRequestContext } = await import('@/lib/requestContext');
-            const { env } = getRequestContext();
-            if (env?.DB) {
-                const rows = await env.DB.prepare(
-                    `SELECT u.email FROM user_profiles up
-                     INNER JOIN user u ON u.id = up.user_id
-                     WHERE up.role = 'admin'`
-                ).all<{ email: string }>();
-                for (const row of rows.results || []) {
-                    adminEmails.add(row.email);
-                }
-            }
-        } catch (e) {
-            logger.warn('notifyAdmins: failed to fetch DB admins, falling back to bootstrap list', {
-                actorEmail: opts.actorEmail,
-                type: opts.type,
-                error: e instanceof Error ? e.message : String(e),
-            });
-        }
+        const adminEmails = await adminRecipientEmails({ actorEmail: opts.actorEmail, type: opts.type });
 
         // Exclude the actor, and anyone told some other way.
         adminEmails.delete(opts.actorEmail);

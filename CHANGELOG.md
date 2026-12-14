@@ -2,6 +2,18 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.34] - 2026-12-14
+
+### Added
+- **API daily limit alert for admins.** The first time a key is refused by a daily limit (its search cap, the
+  person's limit across keys, or the 1,000-calls ceiling), every admin gets a bell notification **and an email**:
+  which key, whose, which limit and its number, and that it resets at 00:00 UTC (21:00 in Argentina). Once per key,
+  per UTC day, per limit — a burst of refusals sends one. Prompted by 2026-12-13/14: Catpuccino's key was refused
+  ~2,000 times over a day (150/day cap vs ~650 applications for one cat) and nobody knew.
+- **Admin → API → Keys shows it.** A red «Límite alcanzado» badge with how many calls a limit refused today, since
+  when, and the local reset time; the «Hoy» line now also counts calls against the daily call ceiling
+  (e.g. «1.000 de 1.000 llamadas»), in the reader's language.
+
 ## [2.59.33] - 2026-12-13
 
 ### Fixed

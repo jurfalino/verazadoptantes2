@@ -40,6 +40,7 @@ const SAMPLES: { [K in NotificationTemplate['key']]: Extract<NotificationTemplat
     api_access: { decision: 'approve', exact: '100', fuzzy: '20' },
     api_record: { personName: 'Juana', context: 'adoption', keyName: 'Catpuccino', outcome: 'found', contactsAdded: 'email,phone' },
     api_access_requested: { requesterEmail: 'dev@example.com', tool: 'Zapier' },
+    api_limit_reached: { keyName: 'Catpuccino adopciones', ownerEmail: 'dev@example.com', kind: 'exact', limit: '150' },
     merge_request: { requesterName: 'Jon', ...sides },
     merge_request_accepted: { actorName: 'María', ...sides },
     merge_request_flipped: { actorName: 'María', ...sides },
