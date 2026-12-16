@@ -862,6 +862,7 @@ export const en = {
         what_is: {
             heading: 'The Rescue Community\'s Adopter Registry',
             intro: 'Search adopters, see other rescuers\' ratings and record your experiences to protect more animals.',
+            more: 'See more',
         },
     },
     faq: {

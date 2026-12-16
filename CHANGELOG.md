@@ -2,6 +2,13 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.39] - 2026-12-16
+
+### Changed
+- **Home: «Ver más» at the end of the line under the header** opens /que-es (Jon). Signed in or out, so nothing pops in
+  after the session loads. Every other entry point we prototyped (a home row, a login-box link, a header link, a
+  «Hecho con» line on public pages) was dropped; adopters must never learn BuenAdoptante exists.
+
 ## [2.59.38] - 2026-12-16
 
 ### Changed

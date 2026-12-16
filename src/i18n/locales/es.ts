@@ -862,6 +862,7 @@ export const es = {
         what_is: {
             heading: 'El Registro de Adoptantes de la Comunidad Rescatista',
             intro: 'Buscá adoptantes, consultá las valoraciones de otros rescatistas y registrá tus experiencias para proteger a más animales.',
+            more: 'Ver más',
         },
     },
     faq: {

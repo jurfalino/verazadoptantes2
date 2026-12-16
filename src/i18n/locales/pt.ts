@@ -861,6 +861,7 @@ export const pt = {
         what_is: {
             heading: 'O Registro de Adotantes da Comunidade de Resgate',
             intro: 'Busque adotantes, consulte as avaliações de outros resgatistas e registre suas experiências para proteger mais animais.',
+            more: 'Ver mais',
         },
     },
     faq: {

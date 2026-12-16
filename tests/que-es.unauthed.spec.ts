@@ -82,6 +82,11 @@ test.describe('que-es landing', () => {
         await expect(privacy).not.toContainText('5555-0103');
     });
 
+    test('the home\'s intro line links to /que-es («Ver más»)', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.getByTestId('home-what-is')).toHaveAttribute('href', '/que-es');
+    });
+
     test('no horizontal scroll on a phone', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto('/que-es');
