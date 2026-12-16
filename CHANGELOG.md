@@ -2,6 +2,20 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.36] - 2026-12-16
+
+### Changed
+- **/que-es «por qué»: two stories, chosen by a new admin switch `ENABLE_LANDING_WHY_ALONE`** (Admin → Configuración).
+  Both say «Cada adopción, sola, parece buena» — record every adoption, not only the bad ones:
+  - Off (default) — «La entrevista»: Juan says «No, sería el primero»; you search him; 3 cats in November from 3
+    rescuers, rated 5 · 4 · 5; «Algo no cierra: preguntá más».
+  - On — «Cada uno, solo»: each rescuer sees only their own good adoption, then all three together (3 cats in 26 days
+    on a November strip), then «Los casos que llegan a las noticias pueden ser solo la punta del iceberg».
+  The page reads the switch on the server, so the first HTML already has the chosen story. es/en/pt.
+- **/que-es privacy: «Quien no conoce a la persona, no ve sus datos».** The same two cards; on «Lo que ve otro
+  rescatista» each contact line locks in turn, then the real «Datos de contacto protegidos · Solicitar acceso» box
+  with «Si necesita contactarlo, te lo pide a vos». es/en/pt.
+
 ## [2.59.35] - 2026-12-14
 
 ### Fixed (independent review of 2.59.34)

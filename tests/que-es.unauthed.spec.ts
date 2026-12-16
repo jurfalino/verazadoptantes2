@@ -61,6 +61,17 @@ test.describe('que-es landing', () => {
         await expect(page).toHaveTitle('Qué es BuenAdoptante');
     });
 
+    test('the why section tells the interview story by default (ENABLE_LANDING_WHY_ALONE off)', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/que-es');
+        const why = page.getByTestId('landing-why');
+        await expect(why).toHaveAttribute('data-variant', 'interview');
+        // Reduced motion shows the end of the story: three adoptions, each with its rating.
+        await why.scrollIntoViewIfNeeded();
+        await expect(why.locator('li')).toHaveCount(3);
+        await expect(why.locator('li [class*="rounded-full"]')).toHaveCount(3);
+    });
+
     test('no horizontal scroll on a phone', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto('/que-es');

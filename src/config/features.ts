@@ -144,6 +144,12 @@ export const FEATURE_FLAGS = {
     // the confirmed profile. Spec: .agents/plans/interview-guide.md.
     // Client-visible (user menu) → also in PUBLIC_FLAG_KEYS. Default off.
     ENABLE_INTERVIEW_GUIDE: false,
+    // /que-es «why» section (2026-12-15, Jon liked both): off = «La entrevista»
+    // (Juan says it'd be his first; you search him; three cats in November),
+    // on = «Cada uno, solo» (each rescuer sees only their own good adoption,
+    // then all together, then the tip of the iceberg). Read on the server by
+    // the page, so NOT in PUBLIC_FLAG_KEYS. Default off.
+    ENABLE_LANDING_WHY_ALONE: false,
     // Third-party API v1 (/api/v1/*, the key admin page, Settings → API).
     // Plan: .agents/plans/2026-10-09-third-party-api.md. Off = every /api/v1
     // call answers 404 api_disabled. Client-visible (Settings) → also in
@@ -270,6 +276,7 @@ export async function getAllFeatureFlags(): Promise<Record<FeatureFlag, boolean>
         ENABLE_ANIMAL_IMPORT: false,
         ENABLE_ORIGIN_LABELS: false,
         ENABLE_INTERVIEW_GUIDE: false,
+        ENABLE_LANDING_WHY_ALONE: false,
         ENABLE_PUBLIC_API: false,
         ENABLE_NOTIFICATION_EMAIL: true,
         ENABLE_SEARCH_CARD_METADATA: true,
