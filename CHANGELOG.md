@@ -2,6 +2,14 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.40] - 2026-12-16
+
+### Changed
+- **/que-es «por qué» copy (Jon, option B), one body for both animations:** «Un registro de adopciones, no de malos
+  adoptantes» / «Quien adopta para hacer daño sabe mentir: en los casos que llegaron a las noticias, se llevó decenas de
+  animales antes de que alguien sospechara. Si cada rescatista anota todas sus adopciones, el patrón se ve a tiempo.»
+  (en/pt translated; `whyA_body` removed).
+
 ## [2.59.39] - 2026-12-16
 
 ### Changed

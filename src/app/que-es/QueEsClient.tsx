@@ -501,7 +501,7 @@ function Why({ variant }: { variant: WhyVariant }) {
             <div className="max-w-6xl mx-auto px-4 py-16 md:py-24 grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-20 items-center">
                 <div className="max-w-lg lg:justify-self-end">
                     <h2 className="text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight text-stone-900">{t('landing.why_title')}</h2>
-                    <p className="mt-4 text-base md:text-lg leading-relaxed text-stone-600">{t(variant === 'interview' ? 'landing.whyA_body' : 'landing.why_body')}</p>
+                    <p className="mt-4 text-base md:text-lg leading-relaxed text-stone-600">{t('landing.why_body')}</p>
                 </div>
                 {variant === 'interview' ? <WhyInterview /> : <WhyAlone />}
             </div>
