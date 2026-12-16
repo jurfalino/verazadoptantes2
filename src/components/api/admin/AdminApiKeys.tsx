@@ -23,6 +23,19 @@ export interface KeyView {
     importModeUntil?: string | null;
     /** Self-created key whose owner is not approved yet: the limits it really has. */
     pendingLimits?: { exact: number; fuzzy: number } | null;
+    /** Today (UTC day): calls against the ceiling, and the calls a daily limit refused (src/lib/api/review.ts). */
+    today?: { calls: number; callCeiling: number; capRefusals: number; ceilingRefusals: number; firstRefusedAt: string | null };
+}
+
+/** The local clock time of the next 00:00 UTC — when the daily limits reset (21:00 in Argentina). */
+export function nextUtcMidnightLocal(now = new Date()): string {
+    const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+    return reset.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Any call a daily limit refused today — the key's own cap, the across-all-keys limit or the call ceiling. */
+export function limitRefusalsToday(k: Pick<KeyView, 'today'>): number {
+    return (k.today?.capRefusals ?? 0) + (k.today?.ceilingRefusals ?? 0);
 }
 
 export const card = 'bg-white dark:bg-stone-800 rounded-2xl border border-stone-200 dark:border-stone-700 p-6';
@@ -46,6 +59,8 @@ function KeyRow({ k, onPatch, onRegenerate }: { k: KeyView; onPatch: (id: string
     const valid = (v: string) => v.trim() !== '' && Number.isInteger(Number(v)) && Number(v) >= 0;
     const changed = exact !== String(k.dailyCapExact) || fuzzy !== String(k.dailyCapFuzzy);
     const date = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString() : '');
+    const num = (n: number) => n.toLocaleString();
+    const refused = limitRefusalsToday(k);
     return (
         <li className="py-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="min-w-0">
@@ -53,8 +68,24 @@ function KeyRow({ k, onPatch, onRegenerate }: { k: KeyView; onPatch: (id: string
                 <p className="text-xs text-stone-500 break-all">
                     {k.ownerEmail} · {k.environment} · {k.scopes.join(', ')}{k.selfService ? ` · ${t('apiAdmin.self_service')}` : ''} · {t('apiAdmin.created')} {date(k.createdAt)}
                 </p>
-                <p className="text-xs text-stone-500">
-                    {t('apiReview.used_today')}: {k.usedToday.exact}/{k.dailyCapExact} exact · {k.usedToday.fuzzy}/{k.dailyCapFuzzy} fuzzy
+                {!k.revokedAt && refused > 0 && (
+                    <p className="text-xs font-semibold flex flex-wrap items-center gap-2 mt-1" style={{ color: 'var(--status-error-text)' }} data-testid="api-key-limit-reached">
+                        <span className="px-2 py-0.5 rounded-full border" style={{ backgroundColor: 'var(--status-error-bg)', borderColor: 'var(--status-error-border)' }}>
+                            {t('apiAdmin.limit_reached')}
+                        </span>
+                        <span>
+                            {t('apiAdmin.limit_reached_detail')
+                                .replace('{n}', num(refused))
+                                .replace('{time}', k.today?.firstRefusedAt ? new Date(k.today.firstRefusedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—')
+                                .replace('{reset}', nextUtcMidnightLocal())}
+                        </span>
+                    </p>
+                )}
+                <p className="text-xs text-stone-500" data-testid="api-key-usage-today">
+                    {t('apiAdmin.usage_today')
+                        .replace('{exact}', num(k.usedToday.exact)).replace('{exactCap}', num(k.dailyCapExact))
+                        .replace('{fuzzy}', num(k.usedToday.fuzzy)).replace('{fuzzyCap}', num(k.dailyCapFuzzy))
+                        .replace('{calls}', num(k.today?.calls ?? 0)).replace('{ceiling}', num(k.today?.callCeiling ?? 0))}
                     {k.lastUsedAt ? ` · ${t('apiReview.last_used')} ${new Date(k.lastUsedAt).toLocaleString()}` : ''}
                 </p>
                 {k.pendingLimits && (

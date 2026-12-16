@@ -17,7 +17,7 @@
  * email carries «Deshacer», the safeguard of an open edit) and «Responden tu
  * pedido…» (the asker is waiting too). Every other switch defaults off.
  *
- * Outside the rows: `api_access` is always emailed; admin-only types and
+ * Outside the rows: `api_access` and the admins' `api_limit_reached` are always emailed; admin-only types and
  * `member_removed` are bell only; four types are no longer written (the profile's history has them) but
  * keep their labels so old rows still render.
  *
@@ -59,7 +59,12 @@ export const SWITCHABLE_ROW_KEYS: readonly SwitchableRowKey[] = NOTICE_ROWS
     .map(r => r.key);
 
 /** Emailed whatever is stored, with no row on the screen. */
-export const ALWAYS_EMAILED_TYPES: readonly string[] = ['api_access'];
+/**
+ * `api_limit_reached` goes to admins only (src/lib/api/limitNotice.ts) and is
+ * emailed, unlike the admin-queue items: a partner's calls are being refused
+ * right now (2026-12-14: ~2,000 refusals over a day and nobody knew).
+ */
+export const ALWAYS_EMAILED_TYPES: readonly string[] = ['api_access', 'api_limit_reached'];
 
 /** Admin-queue items: the bell only, never emailed, not shown to rescuers. */
 export const ADMIN_ONLY_TYPES: readonly string[] = [
@@ -154,7 +159,8 @@ export function noticeEmailVerdict(n: { type: string; metadata?: Record<string, 
  * contract is emailed, Jon 2026-11-12 — a clear one must not swallow one with
  * possible duplicates minutes later).
  */
-const NEVER_THROTTLED_TYPES: readonly string[] = ['merge_request', 'same_person_question', 'pair_message', 'profile_renamed', 'contract_result'];
+// api_limit_reached: each one is a different key or limit, and its fixed id already caps it at 3 per key a day.
+const NEVER_THROTTLED_TYPES: readonly string[] = ['merge_request', 'same_person_question', 'pair_message', 'profile_renamed', 'contract_result', 'api_limit_reached'];
 
 /**
  * What a recently emailed notification must share for this one to be throttled

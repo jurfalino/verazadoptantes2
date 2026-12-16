@@ -16,7 +16,7 @@ import { NOTIFICATION_TYPES, type NotificationType } from '@/domain/constants';
 export const NOTIFICATION_TYPE_ICON: Record<NotificationType, LucideIcon> = {
     contract_result: FileSignature, contract_attached: FileSignature,
     form_submission: ClipboardList, form_attached: ClipboardList,
-    api_record: Plug, api_access: Plug, api_access_requested: Plug,
+    api_record: Plug, api_access: Plug, api_access_requested: Plug, api_limit_reached: Plug,
     profile_renamed: PencilLine, profile_rename_undone: PencilLine, profile_content_added: FilePlus,
     pii_access_request: Lock, pii_access_approved: LockOpen, pii_access_denied: Lock, pii_access_revoked: Lock,
     contact_entry_added: UserPlus, follow_up_due: Bell, ownership_transferred: ArrowRightLeft,

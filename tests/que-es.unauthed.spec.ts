@@ -61,6 +61,32 @@ test.describe('que-es landing', () => {
         await expect(page).toHaveTitle('Qué es BuenAdoptante');
     });
 
+    test('the why section tells the interview story by default (ENABLE_LANDING_WHY_ALONE off)', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/que-es');
+        const why = page.getByTestId('landing-why');
+        await expect(why).toHaveAttribute('data-variant', 'interview');
+        // Reduced motion shows the end of the story, still: Juan's profile with three adoptions, each rated.
+        await why.scrollIntoViewIfNeeded();
+        await expect(why.locator('[data-record]')).toHaveCount(3);
+        await expect(why.locator('[data-record] [class*="rounded-full"][class*="text-"]')).not.toHaveCount(0);
+    });
+
+    test('the privacy story ends on what another rescuer sees: no contact details', async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.goto('/que-es');
+        const privacy = page.getByTestId('landing-privacy');
+        await privacy.scrollIntoViewIfNeeded();
+        // Juan's phone in full (+54 11 5555-0103) is only in the «you» frame, never in the last one.
+        await expect(privacy).toContainText('••••');
+        await expect(privacy).not.toContainText('5555-0103');
+    });
+
+    test('the home\'s intro line links to /que-es («Ver más»)', async ({ page }) => {
+        await page.goto('/');
+        await expect(page.getByTestId('home-what-is')).toHaveAttribute('href', '/que-es');
+    });
+
     test('no horizontal scroll on a phone', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 812 });
         await page.goto('/que-es');

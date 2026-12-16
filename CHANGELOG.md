@@ -2,6 +2,77 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.40] - 2026-12-16
+
+### Changed
+- **/que-es «por qué» copy (Jon, option B), one body for both animations:** «Un registro de adopciones, no de malos
+  adoptantes» / «Quien adopta para hacer daño sabe mentir: en los casos que llegaron a las noticias, se llevó decenas de
+  animales antes de que alguien sospechara. Si cada rescatista anota todas sus adopciones, el patrón se ve a tiempo.»
+  (en/pt translated; `whyA_body` removed).
+
+## [2.59.39] - 2026-12-16
+
+### Changed
+- **Home: «Ver más» at the end of the line under the header** opens /que-es (Jon). Signed in or out, so nothing pops in
+  after the session loads. Every other entry point we prototyped (a home row, a login-box link, a header link, a
+  «Hecho con» line on public pages) was dropped; adopters must never learn BuenAdoptante exists.
+
+## [2.59.38] - 2026-12-16
+
+### Changed
+- **/que-es: every section now shows the app inside the same phone.**
+  - «Por qué» (both versions) and «Privacidad» play inside the phone frame with the app's real screens: the real search
+    card, the real contact list masked by the real masking code, activity rows as the profile draws them, and captions
+    in the hero clip's style. They loop while on screen, fading between rounds; reduced motion shows the last frame.
+    New captions: «Todos sus datos» / «Sus datos, ocultos» / «Si ya tiene el dato, lo valida. Si no, te lo pide a vos.»
+  - The form clip and the six tour clips are re-recorded from the app (demo world) instead of cut from the reels: no
+    voice-over subtitle fragments, every motion on a 30 fps clock, crossfades between screens, the public host
+    (enadopcion.org) in share sheets. The form clip and the hero end on their own first frame, so the loop has no seam.
+  - The tour fades between clips instead of cutting, and on phones the selected tab's line shows under the chips.
+  - Clips live in /videos/landing/v2/ (new names beat the 4-hour browser cache); the old files stay one release.
+
+## [2.59.37] - 2026-12-16
+
+### Changed
+- **/que-es privacy section copy** — title «Anotá a tus adoptantes sin exponerlos»; body «Otros rescatistas pueden ver
+  las adopciones y las calificaciones. Teléfono, email, documento y dirección están ocultos y solo los pueden validar si
+  ya los tienen.» (en/pt translated).
+
+## [2.59.36] - 2026-12-16
+
+### Changed
+- **/que-es «por qué»: two stories, chosen by a new admin switch `ENABLE_LANDING_WHY_ALONE`** (Admin → Configuración).
+  Both say «Cada adopción, sola, parece buena» — record every adoption, not only the bad ones:
+  - Off (default) — «La entrevista»: Juan says «No, sería el primero»; you search him; 3 cats in November from 3
+    rescuers, rated 5 · 4 · 5; «Algo no cierra: preguntá más».
+  - On — «Cada uno, solo»: each rescuer sees only their own good adoption, then all three together (3 cats in 26 days
+    on a November strip), then «Los casos que llegan a las noticias pueden ser solo la punta del iceberg».
+  The page reads the switch on the server, so the first HTML already has the chosen story. es/en/pt.
+- **/que-es privacy: «Quien no conoce a la persona, no ve sus datos».** The same two cards; on «Lo que ve otro
+  rescatista» each contact line locks in turn, then the real «Datos de contacto protegidos · Solicitar acceso» box
+  with «Si necesita contactarlo, te lo pide a vos». es/en/pt.
+
+## [2.59.35] - 2026-12-14
+
+### Fixed (independent review of 2.59.34)
+- API limit alert: a fuzzy-cap alert is no longer hidden by a busy exact-cap morning on the same key.
+- A refusal at 23:59:59 UTC can no longer send a false alert for the next day (which then blocked the real one).
+- A second limit alert within 10 minutes (another key, or the call ceiling after a cap) is emailed too.
+- The alert's id is a short hash: clicking the email marks it read, and it never carries the admin's address.
+- Wording: only the call ceiling says «every call is refused»; a search cap says which searches are refused.
+
+## [2.59.34] - 2026-12-14
+
+### Added
+- **API daily limit alert for admins.** The first time a key is refused by a daily limit (its search cap, the
+  person's limit across keys, or the 1,000-calls ceiling), every admin gets a bell notification **and an email**:
+  which key, whose, which limit and its number, and that it resets at 00:00 UTC (21:00 in Argentina). Once per key,
+  per UTC day, per limit — a burst of refusals sends one. Prompted by 2026-12-13/14: Catpuccino's key was refused
+  ~2,000 times over a day (150/day cap vs ~650 applications for one cat) and nobody knew.
+- **Admin → API → Keys shows it.** A red «Límite alcanzado» badge with how many calls a limit refused today, since
+  when, and the local reset time; the «Hoy» line now also counts calls against the daily call ceiling
+  (e.g. «1.000 de 1.000 llamadas»), in the reader's language.
+
 ## [2.59.33] - 2026-12-13
 
 ### Fixed

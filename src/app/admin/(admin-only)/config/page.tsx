@@ -60,6 +60,7 @@ interface ConfigData {
         ENABLE_ANIMAL_IMPORT?: string;
         ENABLE_ORIGIN_LABELS?: string;
         ENABLE_INTERVIEW_GUIDE?: string;
+        ENABLE_LANDING_WHY_ALONE?: string;
         ENABLE_PUBLIC_API?: string;
         ENABLE_NOTIFICATION_EMAIL?: string;
         TELEGRAM_ADMIN_CHAT_ID?: string;
@@ -110,6 +111,7 @@ const FEATURE_FLAGS = [
     { key: 'ENABLE_ANIMAL_IMPORT', labelKey: 'flag_label_animal_import', descKey: 'flag_desc_animal_import' },
     { key: 'ENABLE_ORIGIN_LABELS', labelKey: 'flag_label_origin_labels', descKey: 'flag_desc_origin_labels' },
     { key: 'ENABLE_INTERVIEW_GUIDE', labelKey: 'flag_label_interview_guide', descKey: 'flag_desc_interview_guide' },
+    { key: 'ENABLE_LANDING_WHY_ALONE', labelKey: 'flag_label_landing_why_alone', descKey: 'flag_desc_landing_why_alone' },
     { key: 'ENABLE_PUBLIC_API', labelKey: 'flag_label_public_api', descKey: 'flag_desc_public_api' },
     { key: 'ENABLE_NOTIFICATION_EMAIL', labelKey: 'flag_label_notification_email', descKey: 'flag_desc_notification_email' },
 ];
@@ -156,6 +158,7 @@ export default function AdminConfigPage() {
         ENABLE_ANIMAL_IMPORT: false,
         ENABLE_ORIGIN_LABELS: false,
         ENABLE_INTERVIEW_GUIDE: false,
+        ENABLE_LANDING_WHY_ALONE: false,
         ENABLE_PUBLIC_API: false,
         ENABLE_NOTIFICATION_EMAIL: true,
     });
@@ -233,6 +236,7 @@ export default function AdminConfigPage() {
                         ENABLE_ANIMAL_IMPORT: data.config?.ENABLE_ANIMAL_IMPORT === 'true',
                         ENABLE_ORIGIN_LABELS: data.config?.ENABLE_ORIGIN_LABELS === 'true',
                         ENABLE_INTERVIEW_GUIDE: data.config?.ENABLE_INTERVIEW_GUIDE === 'true',
+                        ENABLE_LANDING_WHY_ALONE: data.config?.ENABLE_LANDING_WHY_ALONE === 'true',
                         ENABLE_PUBLIC_API: data.config?.ENABLE_PUBLIC_API === 'true',
                         // default ON: an absent row means enabled (features.ts default)
                         ENABLE_NOTIFICATION_EMAIL: data.config?.ENABLE_NOTIFICATION_EMAIL !== 'false',
