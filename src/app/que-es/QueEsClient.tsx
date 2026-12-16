@@ -1,10 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { posthogTrack } from '@/lib/zaraz';
+import { Bell, Globe, Home, Lock, UserRound } from 'lucide-react';
+import { useDateFormat } from '@/context/TimezoneContext';
 import { RatingBadge } from '@/components/RatingBadge';
+import { AdopterResultCard } from '@/components/AdopterResultCard';
+import ContactEntriesDisplay from '@/components/ContactEntriesDisplay';
+import { ActivityCountsLine } from '@/components/ActivityCountsLine';
+import { ShieldPawIcon } from '@/components/Logo';
+import { getRecordTypeColors } from '@/lib/recordTypeColors';
+import { buildDemoMatch, demoAdopterRow, type DemoFixture } from '@/lib/walkthroughDemo';
+import { deserializeContactEntries, joinedAddressValue } from '@/lib/contactEntries';
 
 /**
  * «Qué es BuenAdoptante» (/que-es): the glimpse page we share — the WhatsApp
@@ -13,10 +22,14 @@ import { RatingBadge } from '@/components/RatingBadge';
  * action goes to the homepage. /funcionalidades stays as the detailed page.
  * Design: docs/superpowers/specs/2026-12-12-landing-que-es-design.md.
  *
- * Videos are static files on the Pages CDN (public/videos/landing/), all silent
- * with captions burned in. The hero is its own clip (brand/social/landing-hero:
- * search → repeat-adopter alert → protected contact → share the form); the tour
- * clips are cut from the reels.
+ * Videos are static, silent files on the Pages CDN (public/videos/landing/v2/).
+ * The hero is its own captioned clip (brand/social/landing-hero: search →
+ * repeat-adopter alert → protected contact → share the form). The form clip and
+ * the six tour clips (2.59.38) are recorded from the app on the local demo world
+ * with no captions: the text beside each one says what it shows. Every motion is
+ * on a 30 fps clock, screens change with a crossfade, and the looping clips (hero,
+ * form) end on their first frame. Recipe: scripts/reels/landing/ on
+ * feature/demo-reels. The tour fades between clips.
  * Only the hero loads up front; the rest load and play only while on screen.
  * The people and contact details shown are fictional.
  *
@@ -24,7 +37,9 @@ import { RatingBadge } from '@/components/RatingBadge';
  * clip starts by itself, the posters show with the player's own controls.
  */
 
-const VIDEO = '/videos/landing';
+// v2 (2.59.38): new file names, so the 4-hour browser cache can't serve a visitor the old
+// clips. The old files in /videos/landing/ stay one release for tabs opened before it.
+const VIDEO = '/videos/landing/v2';
 
 const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
 
@@ -182,171 +197,296 @@ function Hero() {
     );
 }
 
-/**
- * Steps a small story once it comes on screen: 0 = nothing yet, `at.length` = the end.
- * `at[i]` is when step i+1 starts (ms). Reduced motion jumps straight to the end.
- */
-function useStory(box: RefObject<Element | null>, at: readonly number[]) {
-    const on = useOnScreen(box);
-    const reduce = usePrefersReducedMotion();
-    const [step, setStep] = useState(0);
-    const played = useRef(false);
-    const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-    const last = at.length;
-    const replay = useCallback(() => {
-        timers.current.forEach(clearTimeout);
-        timers.current = [];
-        if (reduce) { setStep(last); return; }
-        setStep(0);
-        at.forEach((ms, i) => timers.current.push(setTimeout(() => setStep(i + 1), ms)));
-    }, [reduce, last, at]);
-    useEffect(() => {
-        if (on && reduce !== null && !played.current) { played.current = true; replay(); }
-    }, [on, reduce, replay]);
-    useEffect(() => () => timers.current.forEach(clearTimeout), []);
-    return { step, replay };
-}
-
 /** Jon's case (2026-12-15): three cats in one month, each from a different rescuer, all rated well. */
 const WHY_ADOPTIONS = [
-    { letter: 'A', date: '3 nov', day: 3, rating: 5 },
-    { letter: 'B', date: '14 nov', day: 14, rating: 4 },
-    { letter: 'C', date: '29 nov', day: 29, rating: 5 },
+    { letter: 'A', name: 'Mora', when: new Date('2026-11-03T15:00:00Z'), rating: 5 },
+    { letter: 'B', name: 'Tom', when: new Date('2026-11-14T15:00:00Z'), rating: 4 },
+    { letter: 'C', name: 'Nala', when: new Date('2026-11-29T15:00:00Z'), rating: 5 },
 ] as const;
 const WHY_AVG = 4.7;
 
-/** One adoption as a profile's activity shows it: date, animal, rating, who recorded it. */
-function RecordRow({ a, hidden, warn }: { a: (typeof WHY_ADOPTIONS)[number]; hidden?: boolean; warn?: boolean }) {
-    const { t } = useLanguage();
+/*
+ * The «why» and «privacy» stories play inside the same phone as the hero and
+ * «Cómo empezar» clips (Jon, 2026-12-16: videos in some sections and flat cards
+ * in others looked like two pages). The screens are the app's own: the real
+ * search card (AdopterResultCard), the real contact list (ContactEntriesDisplay)
+ * masked by the real masking (buildDemoMatch, as the guided tour does), and the
+ * activity rows copied from AdoptionHistory. Captions look like the hero clip's.
+ * Each story loops while on screen with a fade between rounds; reduced motion
+ * shows its last frame, still.
+ */
+
+/** Juan, fictional. His contact is masked by the same code real search uses. */
+const JUAN: DemoFixture = {
+    id: 'landing-juan',
+    name: 'Juan Pérez',
+    contactEntries: [
+        { type: 'phone', value: '+54 11 5555-0103' },
+        { type: 'email', value: 'juan.perez@example.com' },
+        { type: 'address', value: joinedAddressValue('Av. Rivadavia 5120', 'Caballito, CABA'), streetAndNumber: 'Av. Rivadavia 5120', locality: 'Caballito, CABA' },
+    ],
+    addressInfo: null,
+    isPublic: false,
+    source: 'manual',
+    sourceUrl: null,
+    country: 'AR',
+    gated: true,
+    overlay: {
+        avgRating: WHY_AVG,
+        flags: { inaccurate: false, duplicate: false, systemDuplicate: false, verified_identity: false, verified_address: false, tooManyAdoptions: null, tooManyRequests: null },
+        stats: { searchHits: 12, profileViews: 9, requests: 0, adoptions: 3 },
+        thumbnail: null,
+    },
+};
+const JUAN_ROW = { ...demoAdopterRow(JUAN), createdAt: WHY_ADOPTIONS[0].when, updatedAt: WHY_ADOPTIONS[2].when };
+const JUAN_MATCH = buildDemoMatch(JUAN_ROW, JUAN.overlay, true);
+const JUAN_FULL = deserializeContactEntries(JUAN_ROW.contactEntries);
+const JUAN_MASKED = deserializeContactEntries(JUAN_MATCH.adopter.contactEntries);
+
+/** The width the app is laid out at inside the phone (an iPhone's), then scaled to fit. */
+const APP_W = 390;
+
+/**
+ * Plays `at` (ms per step) once on screen, holds the last step `hold` ms, fades,
+ * and starts again — like the looping clips. Off screen it stops; reduced motion
+ * shows the last step and never moves.
+ */
+function useLoopStory(box: RefObject<Element | null>, at: readonly number[], hold = 3500) {
+    const on = useOnScreen(box, 0.35);
+    const reduce = usePrefersReducedMotion();
+    const [step, setStep] = useState(0);
+    const [fade, setFade] = useState(false);
+    useEffect(() => {
+        if (reduce) { setStep(at.length); setFade(false); return; }
+        if (!on || reduce === null) return;
+        const timers: ReturnType<typeof setTimeout>[] = [];
+        // While faded out, PhoneScreen switches its transitions off, so the reset to
+        // step 0 lands at once, unseen; only then does the screen fade back in.
+        const run = () => {
+            setStep(0);
+            timers.push(setTimeout(() => setFade(false), 60));
+            at.forEach((ms, i) => timers.push(setTimeout(() => setStep(i + 1), ms)));
+            const end = at[at.length - 1] + hold;
+            timers.push(setTimeout(() => setFade(true), end));
+            timers.push(setTimeout(run, end + 500));
+        };
+        run();
+        return () => timers.forEach(clearTimeout);
+    }, [on, reduce, at, hold]);
+    return { step, fade };
+}
+
+/** The app at phone width, scaled into the Phone frame, with its top bar. */
+function PhoneScreen({ children, fade }: { children: ReactNode; fade: boolean }) {
+    const box = useRef<HTMLDivElement>(null);
+    const [scale, setScale] = useState(0.72);
+    useEffect(() => {
+        const el = box.current;
+        if (!el) return;
+        const fit = () => setScale(el.clientWidth / APP_W);
+        fit();
+        const ro = new ResizeObserver(fit);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
     return (
-        <li className={`flex items-center gap-3 rounded-xl border px-3 py-2 transition-all duration-500 ${warn ? 'border-amber-300 bg-amber-50' : 'border-stone-200 bg-stone-50'} ${hidden ? 'opacity-30 blur-[3px]' : ''}`}>
-            <span className="flex-1 min-w-0">
-                <span className="block text-sm font-bold text-stone-900">{t('landing.why_cat')} <span className="font-semibold text-stone-500 tabular-nums">· {a.date}</span></span>
-                <span className="block text-xs text-stone-500">{t('common.added_by')} {t('landing.why_rescue').replace('{letter}', a.letter)}</span>
-            </span>
-            <RatingBadge rating={a.rating} />
-        </li>
+        <div ref={box} className={`absolute inset-0 overflow-hidden bg-stone-50 transition-opacity duration-[450ms] ${fade ? 'opacity-0 [&_*]:!transition-none' : 'opacity-100'}`}>
+            <div className="relative origin-top-left pointer-events-none select-none" style={{ width: APP_W, height: `${100 / scale}%`, transform: `scale(${scale})` }}>
+                <div className="relative z-20 h-14 px-4 flex items-center justify-between bg-white border-b border-stone-200">
+                    <ShieldPawIcon className="w-8 h-8" />
+                    <div className="flex items-center gap-4 text-stone-600">
+                        <Bell className="w-5 h-5" aria-hidden />
+                        <span className="inline-flex items-center gap-1 text-sm font-semibold"><Globe className="w-4 h-4" aria-hidden />ES</span>
+                        <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-800 text-sm font-semibold flex items-center justify-center">C</span>
+                    </div>
+                </div>
+                <div className="absolute inset-x-0 top-14 bottom-0 overflow-hidden">{children}</div>
+            </div>
+        </div>
     );
 }
 
-function Avatar() {
-    return <span className={`${ICON_BOX} font-bold`}>JP</span>;
-}
-
-function StoryLabel({ children }: { children: ReactNode }) {
-    return <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2 min-h-4">{children}</p>;
-}
-
-/**
- * Variant A — «La entrevista»: the real order of a vetting. Juan says it would be
- * his first; you search him; three well-rated cats in November appear.
- * 1 question · 2 answer · 3 search typed · 4 result · 5 his adoptions · 6 doesn't add up.
- */
-const STORY_A = [300, 1100, 2100, 3100, 3900, 5400] as const;
-function WhyInterview() {
-    const { t } = useLanguage();
-    const box = useRef<HTMLDivElement>(null);
-    const { step, replay } = useStory(box, STORY_A);
-    const caught = step >= 6;
-    const query = 'Juan Pérez';
-    const typed = step >= 3 ? query : '';
+/** A caption card, in the hero clip's style; `kicker` is the small line above. */
+function Caption({ show, kicker, text, top = false }: { show: boolean; kicker?: string; text: string; top?: boolean }) {
     return (
-        <div ref={box} className="max-w-md w-full mx-auto" data-testid="landing-why" data-variant="interview">
-            <p className="sr-only">{t('landing.whyA_sr')}</p>
-            <div aria-hidden className="space-y-3">
-                <div className="rounded-2xl bg-white border border-stone-200 p-4 shadow-sm">
-                    <StoryLabel>{t('landing.whyA_interview')}</StoryLabel>
-                    <p className={`lp-pop ${step >= 1 ? 'lp-pop-on' : ''} w-fit max-w-[85%] rounded-2xl rounded-tl-sm bg-stone-100 px-3 py-2 text-sm text-stone-700`}>{t('landing.why_q')}</p>
-                    <p className={`lp-pop ${step >= 2 ? 'lp-pop-on' : ''} mt-2 ml-auto w-fit max-w-[85%] rounded-2xl rounded-tr-sm px-3 py-2 text-sm font-semibold transition-colors duration-500 ${caught ? 'bg-amber-100 text-amber-900 ring-2 ring-amber-400' : 'bg-teal-50 text-teal-900'}`}>{t('landing.why_a')}</p>
-                </div>
-                <div className={`lp-pop ${step >= 3 ? 'lp-pop-on' : ''} rounded-2xl bg-white border border-stone-200 p-4 shadow-xl`}>
-                    <StoryLabel>{t('landing.whyA_search')}</StoryLabel>
-                    <div className="flex items-center gap-2 h-11 px-3 rounded-xl border border-stone-300 bg-stone-50 text-sm">
-                        <Icon d={ICONS.search} className="w-4 h-4 text-stone-500 shrink-0" strokeWidth={2} />
-                        <span className="text-stone-900">{typed}</span>
-                    </div>
-                    <div className={`lp-pop ${step >= 4 ? 'lp-pop-on' : ''} mt-3 flex items-center gap-3`}>
-                        <Avatar />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-bold text-stone-900">Juan Pérez</p>
-                            <p className="text-xs text-stone-500">{t('landing.why_counts_short')}</p>
-                        </div>
-                        <RatingBadge rating={WHY_AVG} />
-                    </div>
-                    <ul className={`lp-pop ${step >= 5 ? 'lp-pop-on' : ''} mt-3 space-y-2`}>
-                        {WHY_ADOPTIONS.map(a => <RecordRow key={a.letter} a={a} warn={caught} />)}
-                    </ul>
-                </div>
-                <p className={`lp-pop ${caught ? 'lp-pop-on' : ''} text-sm font-bold text-amber-800 text-center`}>
-                    <span className="inline-block align-[-3px] mr-1.5"><Icon d={ICONS.warning} className="w-4 h-4" strokeWidth={2} /></span>
-                    {t('landing.whyA_flag')}
-                </p>
+        <div className={`absolute inset-x-4 z-30 rounded-2xl bg-teal-900 px-4 py-3 text-center shadow-xl transition-all duration-500 ease-out ${top ? 'top-4' : 'bottom-6'} ${show ? 'opacity-100 translate-y-0' : `opacity-0 ${top ? '-translate-y-3' : 'translate-y-3'}`}`}>
+            {kicker && <p className="text-[13px] font-semibold text-teal-200">{kicker}</p>}
+            <p className="text-[22px] leading-tight font-extrabold text-white">{text}</p>
+        </div>
+    );
+}
+
+/** One adoption as AdoptionHistory draws it: beacon, verb + animal, date, rating, «Agregado por». */
+function ActivityRow({ a, show, warn }: { a: (typeof WHY_ADOPTIONS)[number]; show: boolean; warn: boolean }) {
+    const { t } = useLanguage();
+    const { formatShortDate } = useDateFormat();
+    const colors = getRecordTypeColors('adoption');
+    return (
+        // A hidden row collapses (grid rows 0fr ↔ 1fr), so a lone record sits at the top, not mid-air.
+        <div data-record={a.letter} className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${show ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div className="overflow-hidden -mx-1.5 px-1.5 pt-1.5">
+        <div className="relative pb-5">
+            <div className={`absolute left-[-4px] top-3 w-6 h-6 rounded-full ${colors.dot} text-white flex items-center justify-center ring-2 ${colors.ring} ring-offset-2 ring-offset-white z-10 shadow-sm`}>
+                <Home className="w-3.5 h-3.5" aria-hidden />
             </div>
-            <div className="text-center">
-                <button type="button" onClick={replay} className={`min-h-[44px] px-4 text-xs font-semibold text-teal-700 rounded-xl ${FOCUS}`}>{t('landing.why_replay')}</button>
+            <div className={`relative ml-6 rounded-2xl border ${colors.border} border-l-4 border-l-teal-500 bg-white shadow-sm transition-shadow duration-500 ${warn ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`}>
+                <div className="p-3">
+                    <div className="flex items-start gap-2">
+                        <p className="flex-1 min-w-0 text-sm font-semibold text-stone-800 leading-snug">{t('adoption.verb_adopted')} {a.name} ({t('species.cat')})</p>
+                        <span className="flex-shrink-0 text-xs text-stone-500 font-medium pt-0.5 whitespace-nowrap">{formatShortDate(a.when)}</span>
+                    </div>
+                    <div className="mt-1.5"><RatingBadge rating={a.rating} /></div>
+                    <div className="mt-2.5 pt-2 border-t border-stone-100 flex items-center gap-1 text-[11px] text-stone-500">
+                        <UserRound className="w-3 h-3" aria-hidden />
+                        {t('common.added_by')} <strong className="font-medium text-stone-700">{t('landing.why_rescue').replace('{letter}', a.letter)}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+        </div>
+    );
+}
+
+/** The profile's header card, as AdopterForm draws it, with the real contact list. */
+function ProfileHeader({ masked, revealed = 3 }: { masked: boolean; revealed?: number }) {
+    const { t } = useLanguage();
+    // Lines lock one after another: the first `revealed` are masked.
+    const entries = masked ? JUAN_FULL.map((e, i) => (i < revealed ? JUAN_MASKED[i] ?? e : e)) : JUAN_FULL;
+    const locked = masked && revealed > 0;
+    return (
+        <div className="bg-white rounded-2xl shadow-sm border border-stone-200 p-4">
+            <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-teal-400 to-teal-500 flex items-center justify-center shadow-sm flex-shrink-0">
+                    <span className="text-white font-semibold text-sm">JP</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xl font-extrabold text-teal-950 tracking-tight">Juan Pérez</h3>
+                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded transition-colors duration-300 ${locked ? 'bg-stone-100 text-stone-500' : 'bg-teal-50 text-teal-700'}`}>
+                            <Lock className="w-3 h-3" aria-hidden />{t(locked ? 'search.protected_label' : 'search.protected_unlocked_label')}
+                        </span>
+                    </div>
+                    <div className="mt-1"><RatingBadge rating={WHY_AVG} /></div>
+                </div>
+            </div>
+            <p className="mt-4 mb-3 flex items-start gap-2 text-xs text-stone-500"><Lock className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden />{t('adopter.ce_visibility_microcopy')}</p>
+            {/* A no-op click handler gives masked lines the profile's own lock look. */}
+            <ContactEntriesDisplay entries={entries} onMaskedClick={locked ? () => undefined : undefined} />
+        </div>
+    );
+}
+
+/** The activity section (CollapsibleSection + AdoptionHistory), `shown` rows visible. */
+function ActivitySection({ shown, warn, count }: { shown: readonly boolean[]; warn: boolean; count: number }) {
+    const { t } = useLanguage();
+    return (
+        <div className="bg-white rounded-2xl shadow-sm border border-teal-100">
+            <div className="p-5 flex items-center gap-3">
+                <h3 className="text-xl font-semibold text-teal-900 tracking-tight">{t('adoption.title')}</h3>
+                <span className="bg-teal-100 text-teal-700 text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums">{count}</span>
+            </div>
+            <div className="px-5 pb-5 border-t border-teal-100 pt-5">
+                <div className={`mb-4 flex items-center gap-x-3 text-xs text-stone-600 rounded-lg transition-colors duration-500 ${warn ? 'bg-amber-50 -mx-2 px-2 py-1' : ''}`}>
+                    <ActivityCountsLine counts={{ adoption: count }} />
+                    <span className="ml-auto"><RatingBadge rating={count === 3 ? WHY_AVG : WHY_ADOPTIONS[shown.indexOf(true)]?.rating ?? WHY_AVG} /></span>
+                </div>
+                <div className="relative">
+                    <div className="absolute left-[7px] top-4 bottom-8 w-0.5 bg-stone-200 rounded-full" />
+                    {WHY_ADOPTIONS.map((a, i) => <ActivityRow key={a.letter} a={a} show={shown[i]} warn={warn} />)}
+                </div>
             </div>
         </div>
     );
 }
 
 /**
- * Variant B — «Cada uno, solo»: each rescuer sees only their own good adoption;
- * together, three cats in 26 days; the cases in the news are the tip of the iceberg.
- * 1–3 = rescuer A, B, C alone · 4 = everyone together · 5 = the iceberg.
+ * A — «La entrevista», in the phone. 1 Juan's answer · 2 the search is typed ·
+ * 3 his card · 4 tapped · 5 his profile · 6 scrolled to his adoptions · 7 «algo no cierra».
  */
-const STORY_B = [300, 1500, 2700, 4000, 5600] as const;
+const PHONE_A = [400, 2600, 3500, 4500, 5000, 6000, 7000] as const;
+function WhyInterview() {
+    const { t } = useLanguage();
+    const box = useRef<HTMLDivElement>(null);
+    const { step, fade } = useLoopStory(box, PHONE_A, 4000);
+    const query = 'Juan Pérez';
+    const [typed, setTyped] = useState('');
+    useEffect(() => {
+        if (step < 2) { setTyped(''); return; }
+        if (step > 2) { setTyped(query); return; }
+        let n = 0;
+        const id = setInterval(() => { n += 1; setTyped(query.slice(0, n)); if (n >= query.length) clearInterval(id); }, 70);
+        return () => clearInterval(id);
+    }, [step]);
+    const onProfile = step >= 5;
+    const caught = step >= 7;
+    return (
+        <div ref={box} className="w-full" data-testid="landing-why" data-variant="interview">
+            <p className="sr-only">{t('landing.whyA_sr')}</p>
+            <Phone className="mx-auto w-full max-w-[300px]">
+                <div aria-hidden>
+                    <PhoneScreen fade={fade}>
+                        {/* Two screens side by side; the profile slides in like a navigation. */}
+                        <div className="absolute inset-0 flex transition-transform duration-700 ease-[cubic-bezier(0.65,0,0.35,1)]" style={{ width: APP_W * 2, transform: `translateX(${onProfile ? -APP_W : 0}px)` }}>
+                            <div className="relative h-full p-4 space-y-4" style={{ width: APP_W }}>
+                                <div className="bg-white rounded-2xl p-4 shadow-sm border border-stone-200">
+                                    <p className="font-bold text-stone-900 mb-3">{t('landing.whyA_search')}</p>
+                                    <div className={`w-full px-4 py-3 rounded-xl border bg-stone-50 text-base font-medium transition-all ${step >= 2 && step < 4 ? 'border-teal-400 ring-4 ring-teal-100' : 'border-stone-200'}`}>
+                                        {typed ? <span className="text-stone-900">{typed}</span> : <span className="text-stone-500">{t('search.placeholder')}</span>}
+                                        {step === 2 && <span className="inline-block w-px h-5 align-middle bg-stone-900 ml-px animate-pulse" />}
+                                    </div>
+                                </div>
+                                <div className={`transition-all duration-500 ease-out ${step >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'} ${step >= 4 ? 'scale-[0.98]' : ''}`}>
+                                    <div className={`rounded-xl transition-shadow duration-300 ${step >= 4 ? 'ring-2 ring-teal-500 ring-offset-2' : ''}`}>
+                                        <AdopterResultCard match={JUAN_MATCH} isAuthenticated query={query} />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="relative h-full overflow-hidden" style={{ width: APP_W }}>
+                                <div className="p-4 space-y-4 transition-transform duration-[900ms] ease-[cubic-bezier(0.65,0,0.35,1)]" style={{ transform: `translateY(${step >= 6 ? -250 : 0}px)` }}>
+                                    <ProfileHeader masked />
+                                    <ActivitySection shown={[true, true, true]} warn={caught} count={3} />
+                                </div>
+                            </div>
+                        </div>
+                        <Caption show={step >= 1 && step < 2} kicker={t('landing.phone_interview_kicker')} text={`«${t('landing.why_a')}»`} />
+                        <Caption show={caught} text={t('landing.whyA_flag')} />
+                    </PhoneScreen>
+                </div>
+            </Phone>
+        </div>
+    );
+}
+
+/**
+ * B — «Cada uno, solo», in the phone: Juan's activity as each rescuer alone would
+ * see it (one good adoption), then all three together, then the iceberg.
+ */
+const PHONE_B = [400, 2300, 4200, 6100, 8300] as const;
 function WhyAlone() {
     const { t } = useLanguage();
     const box = useRef<HTMLDivElement>(null);
-    const { step, replay } = useStory(box, STORY_B);
+    const { step, fade } = useLoopStory(box, PHONE_B, 4000);
     const together = step >= 4;
     const solo = !together && step >= 1 ? step - 1 : -1;
-    const label = together ? t('landing.whyB_together')
-        : solo >= 0 ? t('landing.whyB_alone').replace('{letter}', WHY_ADOPTIONS[solo].letter)
-        : '\u00a0';
+    const shown = WHY_ADOPTIONS.map((_, i) => together || i === solo);
     return (
-        <div ref={box} className="max-w-md w-full mx-auto" data-testid="landing-why" data-variant="alone">
+        <div ref={box} className="w-full" data-testid="landing-why" data-variant="alone">
             <p className="sr-only">{t('landing.whyB_sr')}</p>
-            <div aria-hidden className="space-y-4">
-                <div className="rounded-2xl bg-white border border-stone-200 p-4 shadow-xl">
-                    <StoryLabel>{label}</StoryLabel>
-                    <div className="flex items-center gap-3 mb-3">
-                        <Avatar />
-                        <div className="flex-1 min-w-0">
-                            <p className="font-bold text-stone-900">Juan Pérez</p>
-                            <p className={`text-xs transition-colors ${together ? 'text-amber-800 font-semibold' : 'text-stone-500'}`}>
-                                {together ? t('landing.whyB_count') : t('landing.whyB_one')}
-                            </p>
+            <Phone className="mx-auto w-full max-w-[300px]">
+                <div aria-hidden>
+                    <PhoneScreen fade={fade}>
+                        <div className="p-4">
+                            <ActivitySection shown={shown} warn={together} count={together ? 3 : 1} />
                         </div>
-                    </div>
-                    <ul className="space-y-2">
-                        {WHY_ADOPTIONS.map((a, i) => <RecordRow key={a.letter} a={a} hidden={!together && i !== solo} warn={together} />)}
-                    </ul>
-                    {/* November as a strip: the three adoptions bunched into one month */}
-                    <div className={`lp-pop ${together ? 'lp-pop-on' : ''} mt-4`}>
-                        <div className="relative h-6">
-                            <div className="absolute inset-x-0 top-1/2 h-px bg-stone-300" />
-                            {WHY_ADOPTIONS.map(a => (
-                                <span key={a.letter} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-amber-500 ring-4 ring-amber-100" style={{ left: `${((a.day - 1) / 29) * 100}%` }} />
-                            ))}
-                        </div>
-                        <div className="flex justify-between text-[11px] text-stone-500 tabular-nums"><span>1 nov</span><span>30 nov</span></div>
-                    </div>
+                        {WHY_ADOPTIONS.map((a, i) => (
+                            <Caption key={a.letter} show={solo === i} kicker={t('landing.whyB_alone').replace('{letter}', a.letter)} text={t('landing.phone_alone_one')} />
+                        ))}
+                        <Caption show={together && step < 5} kicker={t('landing.whyB_together')} text={t('landing.whyB_count')} />
+                        <Caption show={step >= 5} text={t('landing.whyB_iceberg')} />
+                    </PhoneScreen>
                 </div>
-                <div className={`lp-pop ${step >= 5 ? 'lp-pop-on' : ''} flex items-center gap-4 rounded-2xl bg-stone-900 text-white p-4`}>
-                    {/* An iceberg: a small tip above the waterline, most of it below. */}
-                    <svg viewBox="0 0 80 72" className="w-16 h-14 shrink-0" aria-hidden>
-                        <path d="M33 20 L39 6 L43 12 L48 20 Z" fill="#fafaf9" />
-                        <path d="M0 21 Q10 18 20 21 T40 21 T60 21 T80 21" fill="none" stroke="#5eead4" strokeWidth="1.5" />
-                        <path d="M31 23 L50 23 L63 38 L58 58 L42 69 L24 62 L14 44 Z" fill="#99f6e4" opacity=".28" />
-                        <path d="M31 23 L50 23 L63 38 L58 58 L42 69 L24 62 L14 44 Z" fill="none" stroke="#99f6e4" strokeOpacity=".5" strokeDasharray="2 3" />
-                    </svg>
-                    <p className="text-sm font-semibold leading-snug">{t('landing.whyB_iceberg')}</p>
-                </div>
-            </div>
-            <div className="text-center">
-                <button type="button" onClick={replay} className={`min-h-[44px] px-4 text-xs font-semibold text-teal-700 rounded-xl ${FOCUS}`}>{t('landing.why_replay')}</button>
-            </div>
+            </Phone>
         </div>
     );
 }
@@ -369,91 +509,54 @@ function Why({ variant }: { variant: WhyVariant }) {
     );
 }
 
-function ContactLine({ icon, value, masked }: { icon: string; value: string; masked?: boolean }) {
-    return (
-        <div className={`flex items-center gap-2 py-2 text-sm ${masked ? 'text-stone-500' : 'text-stone-800'}`}>
-            <Icon d={masked ? ICONS.padlockClosed : icon} className={`w-4 h-4 shrink-0 ${masked ? '' : 'text-teal-700'}`} strokeWidth={1.5} />
-            <span className={`min-w-0 truncate ${masked ? 'tracking-wide' : ''}`}>{value}</span>
-        </div>
-    );
-}
-
-/** The same (fictional) profile, seen by the rescuer who added it and by anyone else. */
-/** Juan's contact lines, as you see them and as another rescuer does. */
-const PRIVACY_LINES = [
-    { icon: ICONS.phone, value: '+54 11 5555-0103', masked: '+54 11 ••••-••••' },
-    { icon: ICONS.mail, value: 'juan.perez@example.com', masked: 'j•••@example.com' },
-    { icon: ICONS.pin, value: 'Av. Rivadavia 5120, CABA', masked: '•••••, CABA' },
-] as const;
-
-function VisibilityChip({ masked }: { masked: boolean }) {
-    const { t } = useLanguage();
-    return (
-        <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded ${masked ? 'bg-stone-100 text-stone-500' : 'bg-teal-50 text-teal-700'}`}>
-            <Icon d={masked ? ICONS.padlockClosed : ICONS.padlockOpen} className="w-3 h-3" strokeWidth={2} />
-            {t(masked ? 'search.protected_label' : 'search.protected_unlocked_label')}
-        </span>
-    );
-}
-
-/** The box a protected profile really shows another rescuer: no contact, «Solicitar acceso». */
-function RequestBox({ show }: { show: boolean }) {
-    const { t } = useLanguage();
-    return (
-        <div className={`lp-pop ${show ? 'lp-pop-on' : ''} mt-3 rounded-xl border border-stone-200 bg-stone-50 p-3`}>
-            <p className="flex items-center gap-2 text-xs font-semibold text-stone-700">
-                <Icon d={ICONS.lock} className="w-4 h-4 text-stone-500" strokeWidth={1.75} />
-                {t('adopter.pii_protected_title')}
-            </p>
-            <span className="mt-2 inline-flex items-center justify-center w-full min-h-10 rounded-xl border border-stone-300 bg-white text-sm font-bold text-stone-700">
-                {t('adopter.pii_request_cta')}
-            </span>
-            <p className="mt-2 text-center text-xs text-stone-500">{t('landing.privacy_request_note')}</p>
-        </div>
-    );
-}
-
 /**
- * Today's two cards (Jon prefers them, 2026-12-15): yours in full; another
- * rescuer's with every contact line locking one after another, then the real
- * «Solicitar acceso» box: they have to ask you.
+ * Privacy, in the phone: Juan's profile as you see it; then each contact line
+ * locks, as another rescuer sees it; then the real «Datos de contacto
+ * protegidos» sheet: they can only check a detail they already have, or ask you.
  */
-const PRIVACY_P1 = [500, 900, 1300, 2000] as const;
-function PrivacyCards() {
+const PHONE_P = [400, 2400, 2800, 3200, 3700, 6000] as const;
+function PrivacyPhone() {
     const { t } = useLanguage();
     const box = useRef<HTMLDivElement>(null);
-    const { step, replay } = useStory(box, PRIVACY_P1);
+    const { step, fade } = useLoopStory(box, PHONE_P, 4000);
+    const revealed = step >= 2 ? Math.min(step - 1, 3) : 0;
+    const sheet = step >= 6;
     return (
-        <div ref={box} className="lg:order-1 max-w-xl w-full mx-auto" data-testid="landing-privacy">
-            <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                    <p className="text-xs font-semibold text-stone-500 mb-2">{t('landing.privacy_you')}</p>
-                    <div className="bg-white rounded-xl p-4 shadow-sm border border-stone-200">
-                        <div className="flex flex-wrap items-center gap-2 mb-2"><span className="font-semibold text-stone-900">Juan Pérez</span><VisibilityChip masked={false} /></div>
-                        {PRIVACY_LINES.map(l => <ContactLine key={l.icon} icon={l.icon} value={l.value} />)}
-                    </div>
-                </div>
-                <div>
-                    <p className="text-xs font-semibold text-stone-500 mb-2">{t('landing.privacy_other')}</p>
-                    <div className="bg-white rounded-xl p-4 shadow-xl border border-stone-200">
-                        <div className="flex flex-wrap items-center gap-2 mb-2"><span className="font-semibold text-stone-900">Juan Pérez</span><VisibilityChip masked /></div>
-                        {PRIVACY_LINES.map((l, i) => (
-                            <div key={l.icon} className={`transition-opacity duration-300 ${step > i ? 'opacity-100' : 'opacity-0'}`}>
-                                <ContactLine icon={l.icon} value={l.masked} masked />
+        <div ref={box} className="lg:order-1 w-full" data-testid="landing-privacy">
+            <Phone className="mx-auto w-full max-w-[300px]">
+                <div aria-hidden>
+                    <PhoneScreen fade={fade}>
+                        <div className="p-4 space-y-4">
+                            <ProfileHeader masked={step >= 2} revealed={revealed} />
+                            <ActivitySection shown={[true, true, true]} warn={false} count={3} />
+                        </div>
+                        <Caption show={step >= 1 && step < 2} kicker={t('landing.privacy_you')} text={t('landing.phone_privacy_you')} />
+                        <Caption show={step >= 5 && !sheet} kicker={t('landing.privacy_other')} text={t('landing.phone_privacy_other')} />
+                        {/* PiiVerifyPopover's phone sheet */}
+                        <div className={`absolute inset-0 z-20 bg-black/40 transition-opacity duration-300 ${sheet ? 'opacity-100' : 'opacity-0'}`} />
+                        <div className={`absolute inset-x-0 bottom-0 z-30 rounded-t-2xl bg-white border border-stone-200 shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${sheet ? 'translate-y-0' : 'translate-y-full'}`}>
+                            <div className="flex justify-center pt-2 pb-1"><div className="h-1.5 w-12 rounded-full bg-stone-200" /></div>
+                            <div className="p-4 space-y-3">
+                                <div className="space-y-1.5">
+                                    <p className="text-sm font-semibold text-teal-900">{t('adopter.pii_protected_title')}</p>
+                                    <p className="text-sm text-teal-800">{t('adopter.pii_protected_body')}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <span className="flex-1 min-w-0 rounded-lg border border-teal-300 bg-white text-stone-500 text-sm px-3 py-1.5">{t('adopter.pii_verify_prompt_ph')}</span>
+                                    <span className="px-4 py-1.5 rounded-lg text-sm font-semibold bg-teal-600 text-white">{t('adopter.pii_verify_check')}</span>
+                                </div>
+                                <p className="pt-1 pb-3 text-sm text-stone-600">{t('adopter.pii_request_cta_fallback')}</p>
                             </div>
-                        ))}
-                        <RequestBox show={step >= 4} />
-                    </div>
+                        </div>
+                        <Caption top show={sheet} text={t('landing.phone_privacy_verify')} />
+                    </PhoneScreen>
                 </div>
-            </div>
-            <div className="text-center">
-                <button type="button" onClick={replay} className={`min-h-[44px] px-4 text-xs font-semibold text-teal-700 rounded-xl ${FOCUS}`}>{t('landing.why_replay')}</button>
-            </div>
+            </Phone>
         </div>
     );
 }
 
-/** Privacy: two cards, P1 (Jon 2026-12-16); copy «Anotá a tus adoptantes sin exponerlos» (2.59.37). */
+/** Privacy: «Anotá a tus adoptantes sin exponerlos» (2.59.37), the story in the phone. */
 function Privacy() {
     const { t } = useLanguage();
     return (
@@ -463,7 +566,7 @@ function Privacy() {
                 <h2 className="text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight leading-tight text-stone-900">{t('landing.privacy_title')}</h2>
                 <p className="mt-4 text-base md:text-lg leading-relaxed text-stone-600">{t('landing.privacy_body')}</p>
             </div>
-            <PrivacyCards />
+            <PrivacyPhone />
         </section>
     );
 }
@@ -525,7 +628,17 @@ function Tour() {
     const reduce = usePrefersReducedMotion();
     const [cur, setCur] = useState(0);
     const [progress, setProgress] = useState(0);
+    // Changing clips fades the phone's screen out and the next clip in, instead of a hard cut.
+    const [fading, setFading] = useState(false);
+    const swap = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (swap.current) clearTimeout(swap.current); }, []);
     const item = TOUR[cur];
+    const go = (next: (c: number) => number) => {
+        if (swap.current) clearTimeout(swap.current);
+        if (reduce) { setCur(next); setProgress(0); return; }
+        setFading(true);
+        swap.current = setTimeout(() => { setCur(next); setProgress(0); setFading(false); }, 250);
+    };
 
     useEffect(() => {
         const v = video.current;
@@ -542,8 +655,7 @@ function Tour() {
     }, [cur, reduce]);
 
     const select = (i: number) => {
-        setCur(i);
-        setProgress(0);
+        go(() => i);
         posthogTrack('landing_tour_selected', { feature: TOUR[i].key });
     };
 
@@ -594,6 +706,8 @@ function Tour() {
                         );
                     })}
                 </div>
+                {/* On a phone the chips show only titles: the selected one's line sits under them. */}
+                <p className="lg:hidden -mt-2 text-sm text-stone-600" aria-hidden>{t(`landing.tour_${item.key}_desc`)}</p>
                 <Phone className="mx-auto w-full max-w-[260px] lg:max-w-[300px]">
                     <video
                         id="landing-tour-panel"
@@ -601,7 +715,7 @@ function Tour() {
                         aria-labelledby={`landing-tab-${item.key}`}
                         ref={video}
                         data-testid="landing-tour-video"
-                        className="absolute inset-0 w-full h-full object-cover"
+                        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[250ms] ${fading ? 'opacity-0' : 'opacity-100'}`}
                         src={`${VIDEO}/${item.clip}.mp4`}
                         poster={`${VIDEO}/${item.clip}.jpg`}
                         muted
@@ -609,7 +723,7 @@ function Tour() {
                         preload="none"
                         controls={reduce === true}
                         onTimeUpdate={e => { const v = e.currentTarget; if (v.duration) setProgress(v.currentTime / v.duration); }}
-                        onEnded={() => { if (reduce) return; setCur(c => (c + 1) % TOUR.length); setProgress(0); }}
+                        onEnded={() => { if (reduce) return; go(c => (c + 1) % TOUR.length); }}
                     />
                 </Phone>
             </div>

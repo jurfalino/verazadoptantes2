@@ -2,6 +2,20 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.38] - 2026-12-16
+
+### Changed
+- **/que-es: every section now shows the app inside the same phone.**
+  - «Por qué» (both versions) and «Privacidad» play inside the phone frame with the app's real screens: the real search
+    card, the real contact list masked by the real masking code, activity rows as the profile draws them, and captions
+    in the hero clip's style. They loop while on screen, fading between rounds; reduced motion shows the last frame.
+    New captions: «Todos sus datos» / «Sus datos, ocultos» / «Si ya tiene el dato, lo valida. Si no, te lo pide a vos.»
+  - The form clip and the six tour clips are re-recorded from the app (demo world) instead of cut from the reels: no
+    voice-over subtitle fragments, every motion on a 30 fps clock, crossfades between screens, the public host
+    (enadopcion.org) in share sheets. The form clip and the hero end on their own first frame, so the loop has no seam.
+  - The tour fades between clips instead of cutting, and on phones the selected tab's line shows under the chips.
+  - Clips live in /videos/landing/v2/ (new names beat the 4-hour browser cache); the old files stay one release.
+
 ## [2.59.37] - 2026-12-16
 
 ### Changed
