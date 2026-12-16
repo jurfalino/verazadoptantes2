@@ -2,6 +2,13 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.37] - 2026-12-16
+
+### Changed
+- **/que-es privacy section copy** — title «Anotá a tus adoptantes sin exponerlos»; body «Otros rescatistas pueden ver
+  las adopciones y las calificaciones. Teléfono, email, documento y dirección están ocultos y solo los pueden validar si
+  ya los tienen.» (en/pt translated).
+
 ## [2.59.36] - 2026-12-16
 
 ### Changed

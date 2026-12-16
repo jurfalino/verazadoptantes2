@@ -453,7 +453,7 @@ function PrivacyCards() {
     );
 }
 
-/** «Quien no conoce a la persona, no ve sus datos» (Jon picked P1, 2026-12-16). */
+/** Privacy: two cards, P1 (Jon 2026-12-16); copy «Anotá a tus adoptantes sin exponerlos» (2.59.37). */
 function Privacy() {
     const { t } = useLanguage();
     return (
