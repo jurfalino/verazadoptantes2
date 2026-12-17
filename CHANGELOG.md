@@ -2,6 +2,19 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.41] - 2026-12-17
+
+### Added
+- **Home: «¿Primera vez en BuenAdoptante?» card for signed-out first visits (Jon, option B).** It rises at the bottom
+  (bottom right on a computer) 1.2 s after the page loads, with the /que-es clip's first frame and «Ver cómo funciona ·
+  20 s» → /que-es. Non-blocking: no backdrop, the search works with it up. Rules (`src/domain/firstVisitIntro.ts`):
+  signed out only; not when the link carries a search or a sign-in redirect; closing it or opening /que-es ends it for
+  good in that browser; ignored, it gives up after the third visit (a visit = a browser session); a search, or starting
+  the guided search tour («Mostrame cómo buscar»), hides it for the rest of the page view. The chat bubble rises above it (`--first-visit-pinned-h`, as with the profile's pinned visit
+  card) and the page keeps room at the end so the footer scrolls clear. PostHog `first_visit_intro` (shown / open /
+  dismissed). Centred dialog (A) and a line above the title (C) were prototyped and not chosen. The unauthed e2e
+  project starts with the card marked as seen; `tests/first-visit-intro.unauthed.spec.ts` covers it from an empty browser.
+
 ## [2.59.40] - 2026-12-16
 
 ### Changed

@@ -3381,6 +3381,13 @@ export const en = {
         registered: 'registered',
         adoptions: 'adoptions',
     },
+    // The home's first-visit card for signed-out visitors (FirstVisitIntro).
+    firstVisit: {
+        title: 'First time on BuenAdoptante?',
+        body: "It's the rescue community's adopter registry: to spot in time who shouldn't adopt.",
+        cta: 'See how it works',
+        cta_hint: '20 s',
+    },
     landing: {
         hero_title: "The rescue community's adopter registry",
         hero_subtitle: "To spot early who shouldn't adopt.",

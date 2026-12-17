@@ -368,9 +368,9 @@ export default function ChatWidget() {
                     className="chat-focusable fixed right-4 z-[80] inline-flex items-center justify-center w-14 h-14 rounded-full transition-all duration-200 hover:scale-105 active:scale-95"
                     style={{
                         // Sits 1rem above whatever is pinned to the bottom of the page:
-                        // the visit-intent card and the import wizard's pinned action
-                        // row publish their heights here (0 otherwise).
-                        bottom: 'calc(max(var(--visit-intent-pinned-h, 0px), var(--bottom-actions-h, 0px)) + 1rem)',
+                        // the visit-intent card, the import wizard's pinned action
+                        // row and the home's first-visit card publish their heights here (0 otherwise).
+                        bottom: 'calc(max(var(--visit-intent-pinned-h, 0px), var(--bottom-actions-h, 0px), var(--first-visit-pinned-h, 0px)) + 1rem)',
                         background: 'var(--brand-dark)',
                         color: 'var(--btn-primary-text)',
                         boxShadow: '0 8px 32px var(--shadow-lg), 0 2px 8px var(--shadow-color)',
