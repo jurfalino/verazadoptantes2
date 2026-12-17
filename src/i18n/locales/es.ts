@@ -3396,6 +3396,13 @@ export const es = {
         registered: 'registró',
         adoptions: 'adopciones',
     },
+    // The home's first-visit card for signed-out visitors (FirstVisitIntro).
+    firstVisit: {
+        title: '¿Primera vez en BuenAdoptante?',
+        body: 'Es el registro de adoptantes de la comunidad rescatista: para detectar a tiempo a quien no debería adoptar.',
+        cta: 'Ver cómo funciona',
+        cta_hint: '20 s',
+    },
     landing: {
         hero_title: 'El registro de adoptantes de la comunidad rescatista',
         hero_subtitle: 'Para detectar a tiempo a quien no debería adoptar.',

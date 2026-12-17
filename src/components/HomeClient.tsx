@@ -11,11 +11,12 @@ import HomeShareFormRow from '@/components/home/HomeShareFormRow';
 import PendingSearchesDeck from '@/components/PendingSearchesDeck';
 import ContactPickerLauncher, { useContactPickerSupported } from '@/components/ContactPickerLauncher';
 import GoogleContactsPickerLauncher from '@/components/GoogleContactsPickerLauncher';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import InstallCTA from '@/components/InstallCTA';
 import SocialProofBanner from '@/components/SocialProofBanner';
 import MilestoneBadge from '@/components/MilestoneBadge';
 import ReferralBanner from '@/components/ReferralBanner';
+import FirstVisitIntro from '@/components/FirstVisitIntro';
 import { useShowToast } from '@/components/ui/Toast';
 import { WalkthroughProvider } from '@/components/walkthrough/WalkthroughProvider';
 
@@ -117,6 +118,8 @@ export default function HomeClient({ initialConfig, userEmail }: { initialConfig
         <main className="min-h-screen bg-stone-50 py-6 px-4 relative">
             <div className="max-w-3xl mx-auto space-y-6">
                 <h1 className="sr-only">{t('home.h1')}</h1>
+                {/* «¿Primera vez en BuenAdoptante?» (option B, Jon 2026-12-17): signed out only; it decides the rest itself. */}
+                {!userEmail && !session?.user && <Suspense fallback={null}><FirstVisitIntro /></Suspense>}
                 {/* "Quedó pendiente": the searches that never became a record.
                     Signed-in only — it is that rescuer's own search history. */}
                 {session?.user && appConfig.ENABLE_PENDING_SEARCHES === 'true' && <PendingSearchesDeck />}

@@ -3386,6 +3386,13 @@ export const pt = {
         registered: 'registrou',
         adoptions: 'adoções',
     },
+    // The home's first-visit card for signed-out visitors (FirstVisitIntro).
+    firstVisit: {
+        title: 'Primeira vez no BuenAdoptante?',
+        body: 'É o registro de adotantes da comunidade de resgate: para detectar a tempo quem não deveria adotar.',
+        cta: 'Ver como funciona',
+        cta_hint: '20 s',
+    },
     landing: {
         hero_title: 'O registro de adotantes da comunidade resgatista',
         hero_subtitle: 'Para detectar a tempo quem não deveria adotar.',

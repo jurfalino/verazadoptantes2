@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
 import { posthogTrack } from '@/lib/zaraz';
+import { markFirstVisitIntroDone } from '@/lib/firstVisitIntro';
 import { Bell, Globe, Home, Lock, UserRound } from 'lucide-react';
 import { useDateFormat } from '@/context/TimezoneContext';
 import { RatingBadge } from '@/components/RatingBadge';
@@ -733,6 +734,8 @@ function Tour() {
 
 export default function QueEsClient({ whyVariant }: { whyVariant: WhyVariant }) {
     const { t } = useLanguage();
+    // Seen what BuenAdoptante is: the home's «¿Primera vez?» card has done its job, however they got here.
+    useEffect(() => { markFirstVisitIntroDone('QueEsClient'); }, []);
     return (
         <main className="min-h-screen bg-stone-50">
             <style>{`

@@ -84,7 +84,9 @@ export default defineConfig({
       testMatch: /unauthed\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
-        storageState: { cookies: [], origins: [] },
+        // No session. The home's first-visit card is marked as seen, so it can't sit
+        // over what a test taps; tests/first-visit-intro.unauthed.spec.ts starts empty.
+        storageState: { cookies: [], origins: [{ origin: `http://localhost:${process.env.E2E_CF_PORT || 3000}`, localStorage: [{ name: 'first-visit-intro', value: 'done' }] }] },
       },
     },
     // Mobile viewport — verify responsive layouts
