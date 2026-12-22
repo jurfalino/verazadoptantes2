@@ -71,8 +71,8 @@ export interface NotificationTemplateParams {
     api_record: { personName: string; context: string; keyName: string; outcome: string; contactsAdded?: string };
     /** Admin-only: keeps the requester's email, as today. */
     api_access_requested: { requesterEmail: string; tool: string };
-    /** Admin-only. `kind`: exact | fuzzy | calls (src/domain/apiLimitNotice.ts); `limit`: the daily limit it reached. */
-    api_limit_reached: { keyName: string; ownerEmail: string; kind: string; limit: string };
+    /** `kind`: exact | fuzzy | calls (src/domain/apiLimitNotice.ts); `limit`: the daily limit it reached. `audience`: 'owner' for the key owner's copy (Jon 2026-12-21), else the admins'. */
+    api_limit_reached: { keyName: string; ownerEmail: string; kind: string; limit: string; audience?: string };
     /** `dispute`: '1' when the requester asks the admins after the owner rejected the pair (D49; admins only). */
     merge_request: { requesterName: string; dispute?: string } & MergeSides;
     /** `byAdmin`: '1' when an admin answered (then `actorName` is not shown). */
@@ -885,8 +885,42 @@ const API_LIMIT_WORDS: Record<NotificationLocale, {
     },
 };
 
+/**
+ * The key owner's copy (the partner's developer): what happens to their calls
+ * and what to do — resend after the reset, honour Retry-After, stop a retry loop.
+ */
+const API_LIMIT_OWNER_WORDS: typeof API_LIMIT_WORDS = {
+    es: {
+        title: key => `Tu clave «${key}» llegó a su límite diario`,
+        what: {
+            exact: n => `Llegó al límite de ${n} búsquedas exactas por día. Hasta las 00:00 UTC (21:00 en Argentina) se rechazan con un error 429 y no se guardan: volvé a enviarlas después de esa hora (el encabezado Retry-After dice cuántos segundos faltan).`,
+            fuzzy: n => `Llegó al límite de ${n} búsquedas aproximadas por día. Hasta las 00:00 UTC (21:00 en Argentina) se rechazan con un error 429 (el encabezado Retry-After dice cuántos segundos faltan).`,
+            calls: n => `Hizo las ${n} llamadas por día que tiene, contando las rechazadas. Hasta las 00:00 UTC (21:00 en Argentina) se rechaza toda llamada y no se guarda nada: revisá que tu programa no reintente sin parar y que espere lo que indica Retry-After.`,
+        },
+        rest: () => 'Si necesitás un límite más alto, escribinos.',
+    },
+    en: {
+        title: key => `Your key “${key}” reached its daily limit`,
+        what: {
+            exact: n => `It reached its limit of ${n} exact searches per day. Until 00:00 UTC (21:00 in Argentina) they are refused with a 429 error and not saved: send them again after that time (the Retry-After header says how many seconds are left).`,
+            fuzzy: n => `It reached its limit of ${n} approximate searches per day. Until 00:00 UTC (21:00 in Argentina) they are refused with a 429 error (the Retry-After header says how many seconds are left).`,
+            calls: n => `It made the ${n} calls it has per day, refused ones included. Until 00:00 UTC (21:00 in Argentina) every call is refused and nothing is saved: check that your program does not retry without stopping and waits as long as Retry-After says.`,
+        },
+        rest: () => 'If you need a higher limit, write to us.',
+    },
+    pt: {
+        title: key => `Sua chave “${key}” atingiu o limite diário`,
+        what: {
+            exact: n => `Atingiu o limite de ${n} buscas exatas por dia. Até 00:00 UTC (21:00 na Argentina) elas são recusadas com um erro 429 e não são salvas: envie-as de novo depois desse horário (o cabeçalho Retry-After diz quantos segundos faltam).`,
+            fuzzy: n => `Atingiu o limite de ${n} buscas aproximadas por dia. Até 00:00 UTC (21:00 na Argentina) elas são recusadas com um erro 429 (o cabeçalho Retry-After diz quantos segundos faltam).`,
+            calls: n => `Fez as ${n} chamadas que tem por dia, contando as recusadas. Até 00:00 UTC (21:00 na Argentina) toda chamada é recusada e nada é salvo: verifique que seu programa não tente de novo sem parar e espere o que indica Retry-After.`,
+        },
+        rest: () => 'Se precisar de um limite maior, escreva para nós.',
+    },
+};
+
 function apiLimitReached(p: NotificationTemplateParams['api_limit_reached'], l: NotificationLocale): NotificationText | null {
-    const w = API_LIMIT_WORDS[l];
+    const w = (p.audience === 'owner' ? API_LIMIT_OWNER_WORDS : API_LIMIT_WORDS)[l];
     const what = Object.hasOwn(w.what, p.kind) ? w.what[p.kind] : null;
     const n = count(p.limit);
     if (!what || n === null) return null;

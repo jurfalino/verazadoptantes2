@@ -322,3 +322,17 @@ describe('api_limit_reached — the admins\' daily-limit notice', () => {
         expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'exact', limit: 'lots' } }, 'es')).toBeNull();
     });
 });
+
+describe('api_limit_reached — the key owner\'s copy', () => {
+    const base = { keyName: 'Catpuccino adopciones', ownerEmail: 'dev@example.com', limit: '1000', audience: 'owner' };
+    it('speaks to the owner: their key, what to do, no admin screen, no owner address', () => {
+        const es = renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'exact' } }, 'es');
+        expect(es?.title).toBe('Tu clave «Catpuccino adopciones» llegó a su límite diario');
+        expect(es?.body).toContain('volvé a enviarlas después de esa hora');
+        expect(es?.body).toContain('Retry-After');
+        expect(es?.body).not.toContain('Admin → API');
+        expect(es?.body).not.toContain('dev@example.com');
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'calls' } }, 'en')?.body).toContain('does not retry without stopping');
+        expect(renderNotification({ key: 'api_limit_reached', params: { ...base, kind: 'fuzzy' } }, 'pt')?.title).toBe('Sua chave “Catpuccino adopciones” atingiu o limite diário');
+    });
+});

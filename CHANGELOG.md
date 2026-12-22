@@ -2,6 +2,15 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.42] - 2026-12-21
+
+### Added
+- **API daily limit: the key's owner is told too** (Jon 2026-12-21). Besides the admins, the person who owns the key
+  (a partner's developer) gets a bell notification and an email the first time that day their key is refused by a
+  limit: which limit, that refused calls are not saved until 00:00 UTC (21:00 in Argentina), to resend after that,
+  to honour Retry-After (and, for the call ceiling, to stop a retry loop), and to write to us for a higher limit.
+  Links to /developers. An owner who is an admin gets the admin copy only.
+
 ## [2.59.41] - 2026-12-17
 
 ### Added

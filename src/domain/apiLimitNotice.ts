@@ -53,3 +53,17 @@ export function utcDay(now: Date = new Date()): string {
 export function limitNoticeSeed(keyId: string, day: string, kind: LimitKind, recipient: string): string {
     return `api-limit:${keyId}|${day}|${kind}|${recipient.trim().toLowerCase()}`;
 }
+
+export type LimitNoticeAudience = 'admin' | 'owner';
+
+/**
+ * Who hears about it: every admin, plus the key's owner (Jon 2026-12-21) with
+ * their own copy — unless the owner is an admin, who then gets the admin copy only.
+ */
+export function limitNoticeRecipients(admins: Iterable<string>, ownerEmail: string): Array<{ email: string; audience: LimitNoticeAudience }> {
+    const norm = (e: string) => e.trim().toLowerCase();
+    const out = new Map<string, { email: string; audience: LimitNoticeAudience }>();
+    for (const a of admins) if (a.trim()) out.set(norm(a), { email: a, audience: 'admin' });
+    if (ownerEmail.trim() && !out.has(norm(ownerEmail))) out.set(norm(ownerEmail), { email: ownerEmail, audience: 'owner' });
+    return [...out.values()];
+}

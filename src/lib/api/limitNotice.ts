@@ -1,16 +1,16 @@
 /**
- * Tell the admins (bell + email) that an API key ran into a daily limit — once
+ * Tell the admins and the key's owner (bell + email) that an API key ran into a daily limit — once
  * per key, per UTC day, per limit (src/domain/apiLimitNotice.ts). Called by
  * handleApiCall after a 429 is logged, inside runAfterResponse: it never delays
  * or changes the refusal, and never throws.
  *
- * Admins only for now. Whether the key's owner (the partner) is told too is
- * an open product decision.
+ * The owner (the partner's developer) gets their own copy, linking to
+ * /developers, since Jon's yes on 2026-12-21.
  */
 import { and, count, eq, gte, lt } from 'drizzle-orm';
 import { apiRequests } from '@/db/schema';
 import { logger } from '@/lib/logger';
-import { limitKindOf, limitNoticeSeed, shouldTryLimitNotice, utcDay, type LimitKind, type LimitRefusalCode } from '@/domain/apiLimitNotice';
+import { limitKindOf, limitNoticeRecipients, limitNoticeSeed, shouldTryLimitNotice, utcDay, type LimitKind, type LimitRefusalCode } from '@/domain/apiLimitNotice';
 import { startOfUtcDay } from './handler';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -53,22 +53,27 @@ export async function noticeLimitReached(db: Db, opts: {
             import('@/domain/notificationTemplates'),
         ]);
         const admins = await adminRecipientEmails({ keyId: key.id, type: 'api_limit_reached' });
-        const content = notificationContent({
-            key: 'api_limit_reached',
-            params: { keyName: key.name, ownerEmail: key.ownerEmail, kind, limit: String(opts.limit) },
-        });
+        const params = { keyName: key.name, ownerEmail: key.ownerEmail, kind, limit: String(opts.limit) };
+        const forAdmins = notificationContent({ key: 'api_limit_reached', params });
+        const forOwner = notificationContent({ key: 'api_limit_reached', params: { ...params, audience: 'owner' } });
         const day = utcDay(opts.refusedAt);
         // ifAbsent + a fixed id: the other calls of the same burst write (and email) nothing.
-        const written = await Promise.all([...admins].map(async email => createNotification({
-            id: await limitNoticeId(key.id, day, kind, email),
+        const recipients = limitNoticeRecipients(admins, key.ownerEmail);
+        const written = await Promise.all(recipients.map(async r => createNotification({
+            id: await limitNoticeId(key.id, day, kind, r.email),
             ifAbsent: true,
-            userId: email,
+            userId: r.email,
             type: 'api_limit_reached',
-            ...content,
-            url: '/admin/api?tab=keys',
+            ...(r.audience === 'owner' ? forOwner : forAdmins),
+            url: r.audience === 'owner' ? '/developers' : '/admin/api?tab=keys',
         })));
-        const sent = written.filter(Boolean).length;
-        if (sent > 0) logger.info('api: limit reached, admins told', { requestId, keyId: key.id, code, kind, limit: opts.limit, admins: sent });
+        const admitted = written.map((id, i) => (id ? recipients[i].audience : null)).filter(Boolean);
+        if (admitted.length > 0) {
+            logger.info('api: limit reached, admins and owner told', {
+                requestId, keyId: key.id, code, kind, limit: opts.limit,
+                admins: admitted.filter(a => a === 'admin').length, owner: admitted.includes('owner'),
+            });
+        }
     } catch (e) {
         logger.warn('api: limit notice failed', { requestId, keyId: key.id, code, kind, error: e instanceof Error ? e.message : String(e) });
     }
