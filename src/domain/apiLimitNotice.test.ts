@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isLimitRefusal, limitKindOf, limitNoticeSeed, NOTICE_CHECK_WINDOW, shouldTryLimitNotice, utcDay } from './apiLimitNotice';
+import { isLimitRefusal, limitKindOf, limitNoticeRecipients, limitNoticeSeed, NOTICE_CHECK_WINDOW, shouldTryLimitNotice, utcDay } from './apiLimitNotice';
 
 describe('apiLimitNotice — when a key that hit a daily limit tells the admins', () => {
     it('only a 429 for a daily limit counts', () => {
@@ -39,5 +39,14 @@ describe('apiLimitNotice — when a key that hit a daily limit tells the admins'
         expect(a).not.toBe(limitNoticeSeed('k1', '2026-12-15', 'exact', 'admin@example.com'));
         expect(a).not.toBe(limitNoticeSeed('k2', '2026-12-14', 'exact', 'admin@example.com'));
         expect(a).not.toBe(limitNoticeSeed('k1', '2026-12-14', 'exact', 'other@example.com'));
+    });
+
+    it('admins and the key owner hear about it; an owner who is an admin gets the admin copy only', () => {
+        expect(limitNoticeRecipients(['admin@example.com'], 'dev@partner.org')).toEqual([
+            { email: 'admin@example.com', audience: 'admin' },
+            { email: 'dev@partner.org', audience: 'owner' },
+        ]);
+        expect(limitNoticeRecipients(['Admin@Example.com'], ' admin@example.com')).toEqual([{ email: 'Admin@Example.com', audience: 'admin' }]);
+        expect(limitNoticeRecipients([], 'dev@partner.org')).toEqual([{ email: 'dev@partner.org', audience: 'owner' }]);
     });
 });

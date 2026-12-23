@@ -8,6 +8,7 @@ import { getUserSettings, acceptTermsAndCountry, acceptTerms, updateUserName } f
 import { CountrySelector } from '@/components/CountrySelector';
 import { useRouter, usePathname } from 'next/navigation';
 import { CURRENT_TERMS_VERSION } from '@/config/constants';
+import { zarazTrack } from '@/lib/zaraz';
 
 interface CountryConfirmBannerProps {
     userEmail: string | null;
@@ -148,6 +149,11 @@ export function CountryConfirmBanner({ userEmail: serverEmail }: CountryConfirmB
             setSaveError(true);
             return; // do NOT dismiss — user must retry
         }
+        // The one moment an account becomes a registered user: first terms + country
+        // accepted. Never fires on a terms re-accept (handleAcceptTermsUpdate) or on a
+        // later sign-in (that is `signed_in`, ZarazIdentify). Zaraz maps it to Meta's
+        // CompleteRegistration — the conversion the ad campaigns optimise for.
+        zarazTrack('sign_up', { country: code });
         localStorage.setItem(`country_confirmed_${email}`, '1');
         // v2.21.0: mark a genuine NEW user as eligible for the guided walkthrough
         // auto-launch (only on this new-user path, never on terms re-accept), so

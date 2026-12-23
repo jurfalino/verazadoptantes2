@@ -2,6 +2,26 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.43] - 2026-12-23
+
+### Added
+- **`sign_up` analytics event** (Meta campaign, Jon 2026-12-23). Fires once, when a new account accepts the terms and
+  confirms its country in the welcome step (`CountryConfirmBanner`); never on a terms re-accept or a later sign-in
+  (`signed_in` stays as it was). Goes to Amplitude and PostHog like every `zarazTrack` event. The Meta pixel is a Zaraz
+  tool (no app code): Zaraz maps `sign_up` → CompleteRegistration, `search_performed` → Search, `adopter_created` →
+  AdopterAdded and `form_shared` → FormLinkShared, sending the event name only (no event properties, so no email or
+  user id), and skips Meta on any page address with a query other than `utm_*` / `fbclid` / `gclid`, so a search term
+  in `?q=` never reaches it.
+
+## [2.59.42] - 2026-12-21
+
+### Added
+- **API daily limit: the key's owner is told too** (Jon 2026-12-21). Besides the admins, the person who owns the key
+  (a partner's developer) gets a bell notification and an email the first time that day their key is refused by a
+  limit: which limit, that refused calls are not saved until 00:00 UTC (21:00 in Argentina), to resend after that,
+  to honour Retry-After (and, for the call ceiling, to stop a retry loop), and to write to us for a higher limit.
+  Links to /developers. An owner who is an admin gets the admin copy only.
+
 ## [2.59.41] - 2026-12-17
 
 ### Added
