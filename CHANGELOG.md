@@ -2,6 +2,17 @@
 
 All notable changes to BuenAdoptante are documented here.
 
+## [2.59.43] - 2026-12-23
+
+### Added
+- **`sign_up` analytics event** (Meta campaign, Jon 2026-12-23). Fires once, when a new account accepts the terms and
+  confirms its country in the welcome step (`CountryConfirmBanner`); never on a terms re-accept or a later sign-in
+  (`signed_in` stays as it was). Goes to Amplitude and PostHog like every `zarazTrack` event. The Meta pixel is a Zaraz
+  tool (no app code): Zaraz maps `sign_up` → CompleteRegistration, `search_performed` → Search, `adopter_created` →
+  AdopterAdded and `form_shared` → FormLinkShared, sending the event name only (no event properties, so no email or
+  user id), and skips Meta on any page address with a query other than `utm_*` / `fbclid` / `gclid`, so a search term
+  in `?q=` never reaches it.
+
 ## [2.59.42] - 2026-12-21
 
 ### Added
